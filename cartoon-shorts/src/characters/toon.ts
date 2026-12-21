@@ -229,17 +229,26 @@ const DEF_LIGHT = rad(-120);
 
 // ---------------- faces ----------------
 export type Expr = "neutral" | "stern" | "grin" | "laugh" | "whistle" | "nervous" | "shock" | "relief" | "relief_open" | "dazed"
-  | "pained" | "smile" | "smile_closed" | "lick";
-type EyeK = "dot" | "small" | "lid" | "slit" | "happy" | "dash" | "squeeze" | "shock" | "shockHalf" | "spiral";
-type MouthK = "dash" | "frown" | "smirk" | "smile" | "smileWide" | "grin" | "laugh" | "o" | "O" | "wave" | "teeth" | "lick";
-/** eyes [back, front], brows [inner, outer] offsets in u (+ = down), mouth kind */
-const FACE: Record<Expr, { eye: [EyeK, EyeK]; brow: [number, number]; mouth: MouthK }> = {
+  | "pained" | "smile" | "smile_closed" | "lick"
+  | "beaming" | "bellylaugh" | "smug" | "proud" | "devious" | "greedy" | "wink" | "inlove" | "starstruck" | "tender"
+  | "thinking" | "confused" | "suspicious" | "worried" | "gulp" | "alarm" | "rage" | "crying" | "defeated" | "sleepy" | "brave";
+type EyeK = "dot" | "small" | "lid" | "slit" | "happy" | "dash" | "squeeze" | "shock" | "shockHalf" | "spiral"
+  | "big" | "closed" | "heart" | "star" | "coin";
+type MouthK = "dash" | "frown" | "smirk" | "smile" | "smileWide" | "grin" | "laugh" | "o" | "O" | "wave" | "teeth" | "lick"
+  | "smug" | "evil" | "wail" | "frownBig" | "yell" | "tiny" | "flat";
+/** extras drawn around the face */
+type Fx = "blush" | "sweat" | "vein" | "tears" | "joy" | "hearts" | "sparkle" | "q" | "zzz" | "steam" | "drool" | "drop";
+/** eyes [back, front], brows [inner, outer] offsets in u (+ = down), mouth kind; optional look, head tilt and extras.
+ *  browL/browR replace brow for one side (screen-left / screen-right) for lopsided faces. */
+type Face = { eye: [EyeK, EyeK]; brow: [number, number]; mouth: MouthK; look?: number; lookY?: number; tilt?: number; fx?: Fx[];
+  browR?: [number, number]; mouthDx?: number };
+const FACE: Record<Expr, Face> = {
   neutral: { eye: ["lid", "lid"], brow: [0, -1], mouth: "dash" },
   stern: { eye: ["lid", "lid"], brow: [3, -2], mouth: "frown" },
   grin: { eye: ["happy", "happy"], brow: [-3, -3], mouth: "grin" },
   laugh: { eye: ["squeeze", "squeeze"], brow: [-4, -4], mouth: "laugh" },
   whistle: { eye: ["dash", "dash"], brow: [-2, -4], mouth: "o" },
-  nervous: { eye: ["small", "small"], brow: [-3, 2], mouth: "wave" },
+  nervous: { eye: ["small", "small"], brow: [-3, 2], mouth: "wave", fx: ["sweat"] },
   shock: { eye: ["shock", "shock"], brow: [-7, -6], mouth: "O" },
   relief: { eye: ["happy", "happy"], brow: [-2, 1], mouth: "smileWide" },
   relief_open: { eye: ["happy", "happy"], brow: [-2, 1], mouth: "grin" },
@@ -248,15 +257,51 @@ const FACE: Record<Expr, { eye: [EyeK, EyeK]; brow: [number, number]; mouth: Mou
   smile: { eye: ["dot", "dot"], brow: [0, -1], mouth: "smirk" },
   smile_closed: { eye: ["happy", "happy"], brow: [0, -1], mouth: "smile" },
   lick: { eye: ["dot", "dot"], brow: [0, -1], mouth: "lick" },
+  beaming: { eye: ["happy", "happy"], brow: [-5, -5], mouth: "grin", fx: ["blush"] },
+  bellylaugh: { eye: ["squeeze", "squeeze"], brow: [-5, -4], mouth: "laugh", tilt: -8, fx: ["joy"] },
+  smug: { eye: ["lid", "lid"], brow: [1, -1], browR: [-1, -6], mouth: "smug", tilt: 5 },
+  proud: { eye: ["closed", "closed"], brow: [-3, -4], mouth: "smileWide", lookY: -1, tilt: -6, fx: ["sparkle"] },
+  devious: { eye: ["slit", "slit"], brow: [5, -4], mouth: "evil", look: 0.6 },
+  greedy: { eye: ["coin", "coin"], brow: [-4, -4], mouth: "smileWide", fx: ["drool"] },
+  wink: { eye: ["happy", "dot"], brow: [1, -1], browR: [-3, -4], mouth: "smirk", tilt: 6 },
+  inlove: { eye: ["heart", "heart"], brow: [-3, -2], mouth: "smile", tilt: -6, fx: ["blush", "hearts"] },
+  starstruck: { eye: ["star", "star"], brow: [-6, -6], mouth: "grin", fx: ["sparkle"] },
+  tender: { eye: ["closed", "closed"], brow: [-2, 1], mouth: "smile", tilt: 8, fx: ["blush"] },
+  thinking: { eye: ["dot", "dot"], brow: [0, -1], browR: [-3, -6], mouth: "flat", look: 0.8, lookY: -1, mouthDx: 3, tilt: 4 },
+  confused: { eye: ["dot", "small"], brow: [2, 1], browR: [-5, -7], mouth: "wave", tilt: -7, fx: ["q"] },
+  suspicious: { eye: ["slit", "slit"], brow: [4, -1], browR: [1, -3], mouth: "flat", look: 1, mouthDx: -3 },
+  worried: { eye: ["small", "small"], brow: [-5, 3], mouth: "frown", fx: ["sweat"] },
+  gulp: { eye: ["big", "big"], brow: [-6, 1], mouth: "tiny", fx: ["drop"] },
+  alarm: { eye: ["shock", "shock"], brow: [-7, -6], mouth: "yell", fx: ["sweat"] },
+  rage: { eye: ["slit", "slit"], brow: [7, -4], mouth: "yell", fx: ["vein", "steam"] },
+  crying: { eye: ["squeeze", "squeeze"], brow: [-6, 3], mouth: "wail", fx: ["tears"] },
+  defeated: { eye: ["closed", "closed"], brow: [-4, 4], mouth: "frownBig", tilt: 10, lookY: 1 },
+  sleepy: { eye: ["dash", "dash"], brow: [-1, 2], mouth: "o", tilt: 9, fx: ["zzz"] },
+  brave: { eye: ["dot", "dot"], brow: [5, -3], mouth: "smirk", tilt: -3 },
 };
+export const EXPRESSIONS = Object.keys(FACE) as Expr[];
+export const faceTilt = (e: Expr) => FACE[e].tilt ?? 0;
 const halfLid = (k: EyeK): EyeK => (k === "dot" || k === "small" ? "lid" : k === "lid" ? "slit" : k === "shock" ? "shockHalf" : k);
 const eyeKind = (k: EyeK, lid: number): EyeK =>
-  lid >= 1 && k !== "happy" && k !== "squeeze" && k !== "spiral" ? "dash" : lid > 0 ? halfLid(k) : k;
+  lid >= 1 && !["happy", "squeeze", "spiral", "closed", "heart", "star"].includes(k) ? "dash" : lid > 0 ? halfLid(k) : k;
 const lidOf = (b: boolean | number | undefined) => (b === true ? 1 : Number(b) || 0);
 
-const eye = (p: Pen, kind: EyeK, x: number, ey: number, u: number, side: number, look: number, skin: string) => {
+const heartPts = (x: number, y: number, r: number): P2[] => {
+  const pts: P2[] = [];
+  for (let i = 0; i < 40; i++) { const t = (i / 40) * Math.PI * 2; pts.push([x + r * 0.062 * 16 * Math.sin(t) ** 3, y - r * 0.062 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]); }
+  return pts;
+};
+const starPts = (x: number, y: number, r: number, n = 5, inner = 0.45): P2[] =>
+  Array.from({ length: 2 * n }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / n, k = i % 2 ? inner : 1; return [x + Math.cos(a) * r * k, y + Math.sin(a) * r * k] as P2; });
+const eye = (p: Pen, kind: EyeK, x: number, ey: number, u: number, side: number, look: number, skin: string, lookY = 0) => {
   const lx = x + look * 3 * u, lw = 3.8 * u;
+  ey += lookY * 2 * u;
   switch (kind) {
+    case "big": p.ell(lx, ey, 5 * u, 7 * u, INK, 0); break;
+    case "closed": p.arc(x, ey - 3 * u, 8 * u, 5 * u, 20, 160, lw); break;
+    case "heart": p.poly(heartPts(x, ey, 11 * u), "#ff4d6d", 2.6 * u); break;
+    case "star": p.poly(starPts(x, ey, 12 * u), "#ffd23f", 2.6 * u); break;
+    case "coin": p.ell(x, ey, 10 * u, 10 * u, "#ffd23f", 2.6 * u); p.ell(x, ey, 6 * u, 6 * u, null, 1.8 * u); p.stroke([[x, ey - 3.5 * u], [x, ey + 3.5 * u]], 2.2 * u); break;
     case "dot": p.ell(lx, ey, 3.8 * u, 5.5 * u, INK, 0); break;
     case "small": p.ell(lx, ey, 3 * u, 4.4 * u, INK, 0); break;
     case "lid": p.ell(lx, ey - u, 7 * u, 6 * u, INK, 0, 0, 180); p.stroke([[x - 9 * u, ey - u], [x + 9 * u, ey - u]], lw); break;
@@ -301,6 +346,25 @@ const mouth = (p: Pen, kind: MouthK, mx: number, my: number, u: number, k = 1) =
       p.poly([[mx - 12 * u * k, my - 4 * u], [mx + 12 * u * k, my - 4 * u], [mx + 11 * u * k, my + 4 * u], [mx - 11 * u * k, my + 4 * u]], WHITE, 3 * u);
       for (const j of [-1, 0, 1]) p.stroke([[mx + j * 6 * u * k, my - 4 * u], [mx + j * 6 * u * k, my + 4 * u]], 1.5 * u);
       break;
+    case "smug": p.stroke([[mx - 8 * u * k, my - 0.5 * u], [mx - 1 * u * k, my + 1.2 * u], [mx + 6 * u * k, my - 0.5 * u], [mx + 10 * u * k, my - 4 * u]], mw); break;
+    case "evil": {
+      const pts: P2[] = [[mx - 15 * u * k, my - 6 * u], [mx + 15 * u * k, my - 6 * u], [mx + 9 * u * k, my + 4 * u], [mx - 9 * u * k, my + 4 * u]];
+      p.poly(pts, WHITE, 0);
+      for (const j of [-2, -1, 0, 1, 2]) p.stroke([[mx + j * 5 * u * k, my - 6 * u], [mx + j * 4 * u * k, my + 4 * u]], 1.4 * u);
+      p.poly(pts, null, 3 * u);
+      break;
+    }
+    case "wail": p.ell(mx, my + 7 * u, 12 * u * k, 9 * u, MOUTH, 0, 180, 360); p.ell(mx, my + 5 * u, 5 * u * k, 3 * u, TONGUE, 0, 180, 360); p.ell(mx, my + 7 * u, 12 * u * k, 9 * u, null, 3 * u, 180, 360); p.stroke([[mx - 12 * u * k, my + 7 * u], [mx + 12 * u * k, my + 7 * u]], 3 * u); break;
+    case "frownBig": p.arc(mx, my + 6 * u, 10 * u * k, 6 * u, 200, 340, mw); break;
+    case "yell": {
+      const pts: P2[] = [[mx - 12 * u * k, my - 5 * u], [mx + 12 * u * k, my - 5 * u], [mx + 8 * u * k, my + 12 * u], [mx - 8 * u * k, my + 12 * u]];
+      p.poly(pts, MOUTH, 0);
+      p.clip(pts, () => { p.poly([[mx - 13 * u * k, my - 6 * u], [mx + 13 * u * k, my - 6 * u], [mx + 13 * u * k, my - 1 * u], [mx - 13 * u * k, my - 1 * u]], WHITE, 0); p.ell(mx, my + 13 * u, 7 * u * k, 5 * u, TONGUE, 0); });
+      p.poly(pts, null, 3.2 * u);
+      break;
+    }
+    case "tiny": p.ell(mx, my + u, 2.6 * u, 2 * u, MOUTH, 2.6 * u); break;
+    case "flat": p.stroke([[mx - 6 * u * k, my + 0.5 * u], [mx + 6 * u * k, my - 0.5 * u]], mw); break;
     case "lick": p.arc(mx, my - 3 * u, 8 * u * k, 4.5 * u, 20, 160, mw); p.ell(mx + 6 * u * k, my + 3 * u, 3.6 * u, 4.6 * u, TONGUE, 2.4 * u); break;
   }
 };
@@ -310,20 +374,52 @@ const mouth = (p: Pen, kind: MouthK, mx: number, my: number, u: number, k = 1) =
 const faceFront = (p: Pen, cx: number, cy: number, W: number, expr: Expr, facing: number, look: number, lid: number, brim: boolean,
   skin: string, moustache?: string, stout = false) => {
   const u = W / 100, F = FACE[expr], fx = cx + 7 * u * facing;
-  const ex = (F.eye[0] === "shock" ? 12 : 13) * u, ey = cy;
+  const ex = (F.eye[0] === "shock" ? 12 : 13) * u, ey = cy, lk = F.look ?? look, lkY = F.lookY ?? 0;
   for (const side of [-1, 1]) {
     const x = fx + side * ex;
     const kind = eyeKind(F.eye[(facing ? side === facing : side > 0) ? 1 : 0], lid);
-    eye(p, kind, x, ey, u, side, look, skin);
-    const [dI, dO] = F.brow, by = ey - (brim ? 17 : 20) * u;
+    eye(p, kind, x, ey, u, side, lk, skin, lkY);
+    const [dI, dO] = side > 0 && F.browR ? F.browR : F.brow, by = ey - (brim ? 17 : 20) * u;
     if (kind === "shock" || kind === "shockHalf") p.arc(x, by - 6 * u, 9 * u, 3 * u, 200, 340, 4 * u);
     else taper(p, [x - side * 8.5 * u, by + dI * u], [x + side * 8.5 * u, by + dO * u], 5 * u, 2.5 * u);
   }
-  const mx = cx + 8 * u * facing, my = cy + 20 * u;
+  const mx = cx + 8 * u * facing + (F.mouthDx ?? 0) * u, my = cy + 20 * u;
+  if (F.fx?.includes("blush")) { const g = p.g, a = g.globalAlpha; g.globalAlpha = a * 0.45; for (const sd of [-1, 1]) p.ell(fx + sd * 25 * u, cy + 11 * u, 7 * u, 4 * u, "#ff6f8e", 0); g.globalAlpha = a; }
   mouth(p, F.mouth, mx, my, u);
   if (moustache) for (const s of [-1, 1])
     taper(p, [mx + s * 1.5 * u, cy + 12.5 * u], [mx + s * (stout ? 19 : 15) * u, cy + (stout ? 10.5 : 15) * u], stout ? 5.5 * u : 4.5 * u, 1.6 * u, moustache);
-  if (expr === "nervous") p.ell(cx + 40 * u * (facing || 1), cy - 22 * u, 3 * u, 5 * u, "#9fd4ff", 2 * u);
+  faceFx(p, F.fx ?? [], fx, cx, cy, u, facing, ex, my);
+};
+
+/** little extras around the head: sweat, tears, hearts, ?, zzz, steam, anger vein, sparkles */
+const faceFx = (p: Pen, fx: Fx[], ecx: number, cx: number, cy: number, u: number, facing: number, ex: number, my: number) => {
+  const s = facing || 1, BLUE = "#9fd4ff";
+  const drop = (x: number, y: number, r: number) => p.poly([[x, y - 1.8 * r], [x + r, y], ...ellPts(x, y, r, r, 0, 180).slice(1, -1), [x - r, y]], BLUE, 2 * u);
+  for (const f of fx) switch (f) {
+    case "sweat": drop(cx + 40 * u * s, cy - 22 * u, 3.2 * u); break;
+    case "drop": drop(cx - 42 * u * s, cy - 14 * u, 4 * u); drop(cx + 44 * u * s, cy - 4 * u, 3 * u); break;
+    case "drool": drop(my > 0 ? ecx + 9 * u : ecx, my + 7 * u, 2.6 * u); break;
+    case "tears": for (const sd of [-1, 1]) {
+      const x = ecx + sd * ex;
+      p.line([[x, cy + 4 * u], [x + sd * 3 * u, cy + 18 * u], [x + sd * 4 * u, cy + 34 * u]], BLUE, 4 * u);
+    } break;
+    case "joy": for (const sd of [-1, 1]) { const x = ecx + sd * (ex + 10 * u); p.line([[x, cy - 2 * u], [x + sd * 8 * u, cy - 6 * u]], BLUE, 3 * u); p.line([[x, cy + 3 * u], [x + sd * 9 * u, cy + 4 * u]], BLUE, 3 * u); } break;
+    case "hearts": p.poly(heartPts(cx + 50 * u * s, cy - 40 * u, 9 * u), "#ff4d6d", 2.2 * u); p.poly(heartPts(cx + 64 * u * s, cy - 62 * u, 6 * u), "#ff4d6d", 2 * u); break;
+    case "sparkle": for (const [dx, dy, r] of [[52, -42, 9], [-56, -30, 6], [62, -8, 5]] as const) p.poly(starPts(cx + dx * u * s, cy + dy * u, r * u, 4, 0.32), "#ffd23f", 1.8 * u); break;
+    case "q": {
+      const x = cx + 54 * u * s, y = cy - 50 * u;
+      p.line([[x - 7 * u, y - 6 * u], [x - 4 * u, y - 13 * u], [x + 4 * u, y - 13 * u], [x + 7 * u, y - 6 * u], [x, y + 1 * u], [x, y + 6 * u]], "#ffd23f", 4 * u);
+      p.ell(x, y + 14 * u, 3 * u, 3 * u, "#ffd23f", 2 * u);
+      break;
+    }
+    case "zzz": [[40, -46, 7], [52, -62, 5.5], [60, -76, 4]].forEach(([dx, dy, r]) => { const x = cx + dx * u * s, y = cy + dy * u, k = r * u; p.line([[x - k, y - k], [x + k, y - k], [x - k, y + k], [x + k, y + k]], WHITE, 2.4 * u); }); break;
+    case "steam": for (const sd of [-1, 1]) { const x = cx + sd * 54 * u, y = cy - 30 * u; p.ell(x, y, 8 * u, 7 * u, WHITE, 2 * u); p.ell(x + sd * 9 * u, y - 10 * u, 6 * u, 5 * u, WHITE, 2 * u); } break;
+    case "vein": {
+      const x = cx + 30 * u * s, y = cy - 30 * u, k = 4 * u;
+      for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) p.arc(x + a * 1.9 * k, y + b * 1.9 * k, k, k, a > 0 ? (b > 0 ? 180 : 90) : (b > 0 ? 270 : 0), a > 0 ? (b > 0 ? 270 : 180) : (b > 0 ? 360 : 90), 2.6 * u, "#e0302f");
+      break;
+    }
+  }
 };
 
 /** profile face (facing screen-right): one eye, brow, nose tick, mouth near the front edge; no skin bump nose, no ear */
@@ -337,7 +433,7 @@ const faceSide = (p: Pen, hx: number, hy: number, W: number, expr: Expr, lid: nu
   p.stroke([[hx + 44 * u, hy + 4 * u], [hx + 47.5 * u, hy + 9 * u], [hx + 43 * u, hy + 10 * u]], 3 * u);
   mouth(p, F.mouth, hx + 33 * u, hy + 21 * u, u, 0.62);
   if (moustache) taper(p, [hx + 41 * u, hy + 13.5 * u], [hx + 25 * u, hy + (stout ? 11.5 : 16) * u], stout ? 5.5 * u : 4.5 * u, 1.6 * u, moustache);
-  if (expr === "nervous") p.ell(hx - 30 * u, hy - 24 * u, 3 * u, 5 * u, "#9fd4ff", 2 * u);
+  if (F.fx?.includes("sweat")) p.ell(hx - 30 * u, hy - 24 * u, 3 * u, 5 * u, "#9fd4ff", 2 * u);
 };
 
 // ---------------- hats ----------------
@@ -470,9 +566,13 @@ const BUILD: Record<Build, { a: number; torso: number; legs: number; tw: number 
   kid: { a: 112, torso: 0.85, legs: 1.0, tw: 0.72 },
 };
 
+export type ArmPose = { e: [number, number]; h: [number, number]; front?: boolean; over?: boolean; hand?: "point" | "thumb" | "open" };
 export type FrontOpts = {
   phase?: number; expr?: Expr; mode?: "march" | "stroll" | "stand" | "sit" | "fall"; look?: number; blink?: boolean | number; lift?: number;
   prop?: Prop; tilt?: number; headTilt?: number; wave?: number;
+  /** pose override per arm (l = screen-left, r = screen-right): elbow e and hand h relative to the shoulder in head
+   *  heights, x outward (+) and y down (+); front draws the arm over the body; hand adds a finger shape */
+  arms?: { l?: ArmPose; r?: ArmPose };
   /** canvas angle the key light comes FROM (painted crescent + thick outline side) */
   light?: number; facing?: -1 | 0 | 1; seed?: number;
 };
@@ -484,7 +584,7 @@ const footStroke = (p: Pen, a: P2, b: P2, w: number, col: string) => {
 
 export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   const { phase = 0, expr = "neutral", mode = "march", look = 0, blink = false, lift = 60, prop = null, tilt = 0, headTilt = 0, wave,
-    light = DEF_LIGHT, facing = 0, seed = 1 } = opts;
+    light = DEF_LIGHT, facing = 0, seed = 1, arms: armPose } = opts;
   const Bd = BUILD[o.build ?? "adult"], skin = o.skin ?? SKIN, two = Math.PI * 2, lid = lidOf(blink);
   const H = headBlob(seed, Bd.a, facing), W = 2 * H.a, HH = 2 * H.b, u = W / 100;
   const tall = (1 + Bd.torso + Bd.legs) * HH, sole = 975;
@@ -546,7 +646,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
   // rifle at the order: butt by the right hip, held by the hanging right hand, muzzle past the crown
   const R0: P2 = [300 + 47 * u, torsoBot + 0.12 * HH], R1: P2 = [300 + 64 * u, crown - 0.32 * HH];
   const rifle = !!o.rifle && (mode === "march" || mode === "stand" || mode === "stroll");
-  type Arm = { pts: [P2, P2, P2]; front: boolean };
+  type Arm = { pts: [P2, P2, P2]; front: boolean; hand?: ArmPose["hand"]; side?: number; over?: boolean };
   const arms: Arm[] = [];
   if (mode === "sit") for (const side of [-1, 1]) arms.push({ pts: [sh(side), [tcx + side * (1.1 * T.a + 6 * u), sh(side)[1] + 0.4 * HH], [tcx + side * (1.2 * T.a + 10 * u), torsoBot + 0.04 * HH]], front: false });
   else if (mode === "fall") for (const side of [-1, 1]) arms.push({ pts: [sh(side), [tcx + side * (1.15 * T.a + 12 * u), sh(side)[1] - 0.25 * HH], [tcx + side * (1.3 * T.a + 24 * u), sh(side)[1] - 0.68 * HH]], front: false });
@@ -568,7 +668,19 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
       arms.push({ pts: [S, E, Hd], front: true });
     } else arms.push({ pts: hang(1, sw), front: false });
   }
-  const drawArm = (a: Arm) => { p.stroke(curve(a.pts[0], a.pts[1], a.pts[2]), 5.2 * u, armCol); p.dot(a.pts[2][0], a.pts[2][1], 5.5 * u); };
+  if (armPose && mode !== "sit" && mode !== "fall") ([["l", -1], ["r", 1]] as const).forEach(([k, side], i) => {
+    const ap = armPose[k]; if (!ap) return;
+    const S = sh(side);
+    arms[i] = { pts: [S, [S[0] + side * ap.e[0] * HH, S[1] + ap.e[1] * HH], [S[0] + side * ap.h[0] * HH, S[1] + ap.h[1] * HH]], front: !!ap.front && !ap.over, hand: ap.hand, side, over: ap.over };
+  });
+  const drawArm = (a: Arm) => {
+    p.stroke(curve(a.pts[0], a.pts[1], a.pts[2]), 5.2 * u, armCol);
+    const [hx, hy] = a.pts[2], [ex2, ey2] = a.pts[1];
+    if (a.hand === "point") { const d = Math.hypot(hx - ex2, hy - ey2) || 1; p.stroke([[hx, hy], [hx + ((hx - ex2) / d) * 10 * u, hy + ((hy - ey2) / d) * 10 * u]], 3.2 * u); }
+    if (a.hand === "thumb") p.stroke([[hx, hy], [hx, hy - 10 * u]], 3.4 * u);
+    if (a.hand === "open") for (const ang of [-110, -80, -50]) { const sd = a.side ?? 1; p.stroke([[hx, hy], [hx + sd * Math.cos(rad(ang)) * 9 * u, hy + Math.sin(rad(ang)) * 9 * u]], 2.6 * u); }
+    p.dot(hx, hy, 5.5 * u);
+  };
   // behind the body: rifle, sword, arms
   if (rifle) {
     p.band([R0, R1], "#7a4b2a", 5 * u, 1.5 * u, "round");
@@ -578,7 +690,8 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     const s0: P2 = [tcx - 0.75 * T.a, torsoBot - 0.2 * HH];
     p.band([s0, [s0[0] - Math.sin(rad(25)) * 0.8 * HH, s0[1] + Math.cos(rad(25)) * 0.8 * HH]], "#c9ccd2", 3 * u, 1.2 * u, "round");
   }
-  for (const a of arms) if (!a.front) drawArm(a);
+  for (const a of arms) if (!a.front && !a.over) drawArm(a);
+  const bodyRot = p.rot;
   // torso / dress: shaded fill -> clothing clipped to it -> thick-thin ink ring
   if (dress) {
     const D: Blob = { a: 0.5 * W * 0.98, b: 0.5 * ((sole - 0.35 * HH) - (chin - 0.2 * HH)), nTop: 2.0, nBot: 3.0, egg: 0.35, asym: 0.03 * facing, rot: 0, noise: 0.006, seed: seed + 9 };
@@ -638,7 +751,7 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     p.dot(hx, hy, 5.5 * u);
   }
   // ---- head: rotates with the body, plus its own tilt about the chin ----
-  const Ah = A + headTilt, [cpx, cpy] = rotAbout([300, chin], rad(A), [300, hipY]);
+  const Ah = A + headTilt + faceTilt(expr), [cpx, cpy] = rotAbout([300, chin], rad(A), [300, hipY]);
   p.rot = Ah ? [rad(Ah), 300, chin, cpx - 300, cpy - chin] : null;
   hatBehind(p, o, H, 300, hc, light, thick, ow, false);
   const hp = blobPts(300, hc, H);
@@ -652,6 +765,8 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts) => {
     for (const sd of [-1, 1]) p.ell(fx + sd * 13 * u, hc, 11 * u, 10.5 * u, null, 2.6 * u, 0, 360);
     p.stroke([[fx - 2.5 * u, hc - 2 * u], [fx + 2.5 * u, hc - 2 * u]], 2.4 * u, o.glasses);
   }
+  p.rot = bodyRot;
+  for (const a of arms) if (a.over) drawArm(a); // hand on the chin / face
   p.rot = null;
 };
 

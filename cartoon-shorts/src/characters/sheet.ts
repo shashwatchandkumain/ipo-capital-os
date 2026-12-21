@@ -1,9 +1,9 @@
-// Draws character option sheets in a browser page (bundled with esbuild, run by scripts/char-sheet.cjs).
-import { Pen, bodyFront, Expr } from "./toon";
+// Draws character sheets in a browser page (bundled with esbuild, run by scripts/char-sheet.cjs / pip-sheet.cjs).
+import { Pen, bodyFront, Expr, FrontOpts } from "./toon";
 import { CHARACTERS } from "./cast";
 
 // bust = head and shoulders (design-canvas region x 120..480, y 40..520), else the full body
-const draw = (canvas: HTMLCanvasElement, id: string, expr: Expr, bust = false, opts: Record<string, unknown> = {}) => {
+const draw = (canvas: HTMLCanvasElement, id: string, expr: Expr, bust = false, opts: Partial<FrontOpts> = {}) => {
   const c = CHARACTERS.find((x) => x.id === id)!;
   const g = canvas.getContext("2d")!;
   g.clearRect(0, 0, canvas.width, canvas.height);
