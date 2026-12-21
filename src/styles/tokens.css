@@ -1,0 +1,130 @@
+/* Semantic Design Tokens — IPO CAPITAL OS */
+:root,
+:root[data-theme='dark'] {
+  --bg-canvas: #0b0d10;
+  --bg-sidebar: #0e1116;
+  --bg-topbar: #0e1116e6;
+  --bg-surface: #12161d;
+  --bg-surface-elevated: #171c25;
+  --bg-surface-hover: #1b212b;
+  --bg-input: #0e1218;
+  --bg-muted: #161b23;
+
+  --border-subtle: #1e242e;
+  --border-default: #262d3a;
+  --border-strong: #343d4e;
+
+  --text-primary: #eef1f5;
+  --text-secondary: #a1aab8;
+  --text-muted: #6f7887;
+  --text-inverse: #09110d;
+
+  /* Semantic financial palette */
+  --accent-green: #34d399;
+  --accent-green-soft: rgba(52, 211, 153, 0.12);
+  --accent-green-border: rgba(52, 211, 153, 0.28);
+
+  --accent-amber: #f5b041;
+  --accent-amber-soft: rgba(245, 176, 65, 0.12);
+  --accent-amber-border: rgba(245, 176, 65, 0.28);
+
+  --accent-blue: #60a5fa;
+  --accent-blue-soft: rgba(96, 165, 250, 0.12);
+  --accent-blue-border: rgba(96, 165, 250, 0.28);
+
+  --accent-violet: #a78bfa;
+  --accent-violet-soft: rgba(167, 139, 250, 0.12);
+  --accent-violet-border: rgba(167, 139, 250, 0.28);
+
+  --accent-red: #f87171;
+  --accent-red-soft: rgba(248, 113, 113, 0.12);
+  --accent-red-border: rgba(248, 113, 113, 0.28);
+
+  --brand-bg: #102a22;
+  --brand-border: #1e5240;
+  --brand-fg: #34d399;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6);
+
+  --chart-grid: #1e242e;
+  --chart-tick: #788292;
+  --chart-tooltip-bg: #141922;
+  --chart-tooltip-border: #2c3545;
+
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg-canvas: #f5f6f8;
+  --bg-sidebar: #ffffff;
+  --bg-topbar: #ffffffea;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f9fafb;
+  --bg-surface-hover: #f1f3f6;
+  --bg-input: #ffffff;
+  --bg-muted: #f2f4f7;
+
+  --border-subtle: #eaecf0;
+  --border-default: #dce0e6;
+  --border-strong: #c5cbd5;
+
+  --text-primary: #101828;
+  --text-secondary: #475467;
+  --text-muted: #667085;
+  --text-inverse: #ffffff;
+
+  --accent-green: #059669;
+  --accent-green-soft: rgba(5, 150, 105, 0.1);
+  --accent-green-border: rgba(5, 150, 105, 0.28);
+
+  --accent-amber: #b45309;
+  --accent-amber-soft: rgba(217, 119, 6, 0.1);
+  --accent-amber-border: rgba(217, 119, 6, 0.28);
+
+  --accent-blue: #2563eb;
+  --accent-blue-soft: rgba(37, 99, 235, 0.09);
+  --accent-blue-border: rgba(37, 99, 235, 0.26);
+
+  --accent-violet: #6d28d9;
+  --accent-violet-soft: rgba(109, 40, 217, 0.09);
+  --accent-violet-border: rgba(109, 40, 217, 0.24);
+
+  --accent-red: #dc2626;
+  --accent-red-soft: rgba(220, 38, 38, 0.09);
+  --accent-red-border: rgba(220, 38, 38, 0.25);
+
+  --brand-bg: #ecfdf5;
+  --brand-border: #a7f3d0;
+  --brand-fg: #047857;
+
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-md: 0 8px 20px rgba(16, 24, 40, 0.08);
+  --shadow-lg: 0 24px 60px rgba(16, 24, 40, 0.18);
+
+  --chart-grid: #eaecf0;
+  --chart-tick: #667085;
+  --chart-tooltip-bg: #ffffff;
+  --chart-tooltip-border: #d0d5dd;
+
+  color-scheme: light;
+}
+
+:root {
+  --font-sans: 'Inter', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  --sidebar-width: 248px;
+  --sidebar-collapsed: 72px;
+  --topbar-height: 60px;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
