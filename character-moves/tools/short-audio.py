@@ -46,13 +46,14 @@ def pad(ms, d): return sum(osc(midi(m), d, 'tri') for m in ms) / len(ms) * np.mi
 BEAT = .5
 music = np.zeros(N)
 CHORDS = [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]]   # C G Am F
-SAD = (17.0, 21.4)
-RISE = (21.4, 22.5)
+MK = cues['markers']
+SAD = tuple(MK['sad'])
+RISE = (MK['count'], MK['reveal'])
 def section(t):
-    if t < 5.6: return 'intro'
+    if t < MK['phoneIn']: return 'intro'
     if SAD[0] <= t < SAD[1]: return 'sad'
     if RISE[0] <= t < RISE[1]: return 'rise'
-    if t >= 22.5: return 'big'
+    if t >= MK['reveal']: return 'big'
     return 'main'
 
 step = BEAT / 4
@@ -76,8 +77,9 @@ for i in range(int(LEN / step)):
         add(music, (osc(midi(lead), .45, 'sq') * .5 + osc(midi(lead), .45)) * env(.45, .01, 4), t, .12)
 
 # sad part: slow minor pad
+sad_len = SAD[1] - SAD[0]
 for k, ms in enumerate([[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59]]):
-    add(music, pad(ms, 1.2), SAD[0] + k * 1.1, .3)
+    add(music, pad(ms, sad_len / 4 + .3), SAD[0] + k * sad_len / 4, .3)
 # riser into the reveal
 d = RISE[1] - RISE[0]; t = tt(d)
 add(music, lp(noise(d), .05 + .4 * (t / d)) * (t / d) ** 2 * 1.2 + osc(200 + 900 * (t / d) ** 2, d, 'saw') * .08 * (t / d), RISE[0])
@@ -131,7 +133,21 @@ fx = np.zeros(N)
 for at, name in cues['sfx']:
     if at < LEN: add(fx, sfx(name), at, 1.0)
 
-mix = music * .55 + fx * .9
+# ---------- voiceover ----------
+voice = np.zeros(N)
+for at, path in cues.get('voice', []):
+    with wave.open(path) as w:
+        sr = w.getframerate(); raw = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16 if w.getsampwidth() == 2 else np.int32)
+        x = raw.astype(np.float64) / (32768 if w.getsampwidth() == 2 else 2 ** 31)
+        if w.getnchannels() > 1: x = x.reshape(-1, w.getnchannels()).mean(1)
+    x = np.interp(np.arange(int(len(x) * SR / sr)) * sr / SR, np.arange(len(x)), x)
+    add(voice, x / max(1e-6, np.abs(x).max()), at)
+# duck the music under the narrator (smoothed loudness of the voice)
+lvl = np.convolve(np.abs(voice), np.ones(2205) / 2205, mode='same')
+duck = 1 - .55 * np.minimum(1, lvl / .05)
+duck = np.convolve(duck, np.ones(4410) / 4410, mode='same')
+
+mix = music * .55 * duck + fx * .75 * (1 - .3 * (1 - duck)) + voice * .95
 mix = np.tanh(mix * 1.1)
 mix = mix[: int(LEN * SR)]
 mix = mix / max(1e-6, np.abs(mix).max()) * .89

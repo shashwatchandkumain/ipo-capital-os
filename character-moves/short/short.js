@@ -1,66 +1,63 @@
-// "Pip goes viral": a 30 second 9:16 Short starring Pip.
-// Needs pip.js loaded first. Exposes Short.draw(ctx, seconds), Short.length and Short.sfx (sound cues).
+// "Pip goes viral": a ~30 second 9:16 Short starring Pip.
+// Needs pip.js loaded first. Set window.PIP_VO (seconds per voiceover line) before loading to fit shots to a voiceover.
+// Exposes Short.draw(ctx, seconds), Short.length, Short.sfx and Short.vo (sound and voice cues), Short.lines.
 (function (g) {
-  const W = 1080, H = 1920, GROUND = 1580, SCALE = 2.45, LEN = 30;
+  const W = 1080, H = 1920, GROUND = 1580, SCALE = 2.45;
   const INK = '#1c1b29', YEL = '#ffd23f';
 
   // ---------- story ----------
-  // each shot: start, end, move, hold (stop the move at this point of its loop), where Pip stands, flags
-  const SHOTS = [
-    { s: 0, e: 2.2, move: 'Walk', x: t => -260 + 640 * Math.min(1, t / 2.1) },
-    { s: 2.2, e: 3.8, move: 'Wave' },
-    { s: 3.8, e: 5.6, move: 'Think' },
-    { s: 5.6, e: 7.4, move: 'Point', hold: .5, phone: true },
-    { s: 7.4, e: 8.8, move: 'Hips', phone: true },
-    { s: 8.8, e: 11.4, move: 'Cheer', rec: 1, x: 540 },
-    { s: 11.4, e: 13.0, move: 'Shrug', hold: .5, phone: true },
-    { s: 13.0, e: 15.4, move: 'Hammer', rec: 2, x: 470 },
-    { s: 15.4, e: 17.0, move: 'Flinch', hold: .5, phone: true },
-    { s: 17.0, e: 19.4, move: 'Sit', sad: true, x: 540, fix: P => { P.mouth = 'frown'; P.br = -2; P.ba = -10; P.ly = .35; P.hy = 6; } },
-    { s: 19.4, e: 21.4, move: 'Talk', rec: 3, x: 540 },
-    { s: 21.4, e: 23.2, move: 'Gasp', hold: .5, phone: true, at: .7 },
-    { s: 23.2, e: 25.6, move: 'Jump', confetti: true, x: 540 },
-    { s: 25.6, e: 28.0, move: 'Tiphat', x: 540 },
-    { s: 28.0, e: 30.0, move: 'Thumb', hold: .5, x: 540, end: true }
+  // Each shot: d = shortest length (s), move, vo = narrator line, cap = caption (*word* = yellow),
+  // hold = stop the move at this point of its loop, x = where Pip stands, sfx = [[seconds into shot, name]].
+  // When a voiceover is recorded, a shot grows to fit its line.
+  const STORY = [
+    { d: 2.2, move: 'Walk', x: t => -260 + 640 * Math.min(1, t / 2.1), vo: 'This is Pip.', cap: 'This is *Pip.*',
+      sfx: [[.25, 'step'], [.75, 'step'], [1.25, 'step'], [1.75, 'step']] },
+    { d: 1.6, move: 'Wave', vo: 'Say hi, Pip!', cap: 'Say hi, Pip!' },
+    { d: 1.8, move: 'Think', vo: 'Pip has one dream.', cap: 'Pip has\none *dream.*', sfx: [[0, 'think']] },
+    { d: 1.8, move: 'Point', hold: .5, phone: 'in', vo: 'To go viral.', cap: 'Go *VIRAL.*', sfx: [[0, 'whoosh'], [.15, 'pop']] },
+    { d: 1.4, move: 'Hips', phone: true, vo: 'How hard can it be?', cap: 'How hard\ncan it be?' },
+    { d: 2.6, move: 'Cheer', rec: 1, x: 540, vo: 'Video one. A dance!', cap: 'Video 1:\n*a dance*', sfx: [[0, 'rec']] },
+    { d: 1.6, move: 'Shrug', hold: .5, phone: true, views: 3, vo: 'Three views.', cap: '*3* views.', sfx: [[.15, 'womp']] },
+    { d: 2.4, move: 'Hammer', rec: 2, x: 470, vo: 'Video two. D. I. Y!', cap: 'Video 2:\n*DIY*', sfx: [[0, 'rec'], [.704, 'bang'], [2.304, 'bang']] },
+    { d: 1.6, move: 'Flinch', hold: .5, phone: true, views: 7, vo: 'Seven. Views.', cap: '*7* views...', sfx: [[.15, 'womp']] },
+    { d: 2.4, move: 'Sit', sad: true, x: 540, vo: 'So Pip gives up.', cap: 'Pip gives up.',
+      fix: P => { P.mouth = 'frown'; P.br = -2; P.ba = -10; P.ly = .35; P.hy = 6; } },
+    { d: 2.0, move: 'Talk', rec: 3, x: 540, vo: 'Then he posts one last video. Just him, being himself.', cap: 'Video 3:\n*just Pip*', sfx: [[0, 'rec']] },
+    { d: 1.8, move: 'Gasp', hold: .5, phone: true, at: .7, reveal: true, vo: 'One point two MILLION views?!', cap: '*1.2M* VIEWS?!' },
+    { d: 2.4, move: 'Jump', confetti: true, x: 540, vo: "Let's GO!", cap: "LET'S *GO!*",
+      sfx: [[.384, 'boing'], [1.984, 'boing'], [.4, 'confetti']] },
+    { d: 2.4, move: 'Tiphat', x: 540, vo: 'Turns out, you just have to be you.', cap: 'Just be\n*you.*', sfx: [[.72, 'ding2']] },
+    { d: 2.0, move: 'Thumb', hold: .5, x: 540, end: true, vo: 'Follow for more Pip!', cap: 'Follow for\nmore *Pip*', sfx: [[0, 'sparkle']] }
   ];
-  const CAPS = [
-    [0.3, 2.2, 'This is *Pip.*'],
-    [2.2, 3.8, 'Say hi, Pip!'],
-    [3.8, 5.6, 'Pip has\none *dream.*'],
-    [5.6, 7.4, 'Go *VIRAL.*'],
-    [7.4, 8.8, 'How hard\ncan it be?'],
-    [8.8, 11.4, 'Video 1:\n*a dance*'],
-    [11.4, 13.0, '*3* views.'],
-    [13.0, 15.4, 'Video 2:\n*DIY*'],
-    [15.4, 17.0, '*7* views...'],
-    [17.0, 19.4, 'Pip gives up.'],
-    [19.4, 21.4, 'Video 3:\n*just Pip*'],
-    [21.4, 23.2, '*1.2M* VIEWS?!'],
-    [23.2, 25.6, "LET'S *GO!*"],
-    [25.6, 28.0, 'Just be\n*you.*'],
-    [28.0, 30.0, 'Follow for\nmore *Pip*']
-  ];
+  const VO_LEAD = .15;                       // the line starts this long after the cut
+  const VOD = g.PIP_VO || [];                // recorded line lengths, set by the renderer
+  let at = 0;
+  const SHOTS = STORY.map((sh, i) => {
+    const d = Math.max(sh.d, VOD[i] ? VOD[i] + VO_LEAD + .3 : 0);
+    const o = { ...sh, s: at, e: at + d }; at += d; return o;
+  });
+  const LEN = at;
+  const CAPS = SHOTS.map((sh, i) => [i ? sh.s : .3, sh.e, sh.cap]);
+  const rev = SHOTS.find(s => s.reveal), sadShot = SHOTS.find(s => s.sad), party = SHOTS.find(s => s.confetti);
+  const MK = {
+    phoneIn: SHOTS.find(s => s.phone === 'in').s,
+    sad: [sadShot.s, sadShot.e],
+    count: rev.s + .2, reveal: rev.s + 1.1,
+    party: party.s
+  };
   function views(t) {
-    if (t < 11.4) return 0;
-    if (t < 15.4) return 3;
-    if (t < 21.6) return 7;
-    const k = Math.min(1, (t - 21.6) / .9);
+    if (t < MK.count) { let v = 0; for (const s of SHOTS) if (s.views && t >= s.s) v = s.views; return v; }
+    const k = Math.min(1, (t - MK.count) / (MK.reveal - MK.count));
     return Math.round(7 + (1200000 - 7) * (k * k * k));
   }
 
   // sound cues for the audio track: [seconds, name]
   const SFX = [];
-  CAPS.forEach(([s]) => SFX.push([s, 'pop']));
-  for (let s = .25; s < 2.2; s += .5) SFX.push([s, 'step']);
-  SFX.push([3.8, 'think'], [5.6, 'whoosh'], [5.75, 'pop']);
-  for (const s of [8.8, 13.0, 19.4]) SFX.push([s, 'rec']);
-  SFX.push([11.55, 'womp'], [15.55, 'womp']);
-  SFX.push([13.0 + .44 * 1.6, 'bang'], [13.0 + 1.44 * 1.6, 'bang']);
-  for (let s = 21.6; s < 22.5; s += .06) SFX.push([s, 'tick']);
-  SFX.push([22.5, 'ding'], [21.4, 'riser']);
-  SFX.push([23.2 + .24 * 1.6, 'boing'], [23.2 + 1.24 * 1.6, 'boing'], [23.6, 'confetti']);
-  SFX.push([25.6 + .3 * 2.4, 'ding2'], [28.0, 'sparkle']);
+  SHOTS.forEach(sh => { SFX.push([sh === SHOTS[0] ? .3 : sh.s, 'pop']); (sh.sfx || []).forEach(([dt, n]) => SFX.push([sh.s + dt, n])); });
+  for (let s = MK.count; s < MK.reveal; s += .06) SFX.push([s, 'tick']);
+  SFX.push([MK.reveal, 'ding']);
   SFX.sort((a, b) => a[0] - b[0]);
+  const VO = SHOTS.map((sh, i) => [sh.s + VO_LEAD, i, sh.vo]);
 
   // ---------- helpers ----------
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -119,7 +116,7 @@
     // views
     const v = views(t);
     const label = v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'K' : String(v);
-    const bump = 1 + .25 * Math.max(0, 1 - Math.abs(t - 22.5) / .25) + (t > 21.6 && t < 22.5 ? .05 * Math.sin(t * 90) : 0);
+    const bump = 1 + .25 * Math.max(0, 1 - Math.abs(t - MK.reveal) / .25) + (t > MK.count && t < MK.reveal ? .05 * Math.sin(t * 90) : 0);
     ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.save(); ctx.translate(0, 125); ctx.scale(bump, bump);
     ctx.font = `700 ${label.length > 4 ? 96 : 120}px ${FONT}`; ctx.fillStyle = v >= 1e6 ? '#ff3355' : INK; ctx.fillText(label, 0, 0); ctx.restore();
@@ -189,7 +186,7 @@
     ctx.scale(punch, punch); ctx.translate(-W / 2, -H * .62);
 
     sky(ctx, t, !!sh.sad);
-    if (sh.phone) phone(ctx, t, sh.s === 5.6 ? 5.6 : sh.s - .45);
+    if (sh.phone) phone(ctx, t, sh.phone === 'in' ? sh.s : sh.s - .45);
 
     // Pip
     const dur = Pip.dur(sh.move);
@@ -206,14 +203,14 @@
     ctx.restore();
 
     if (sh.rec) recFrame(ctx, t, sh.s);
-    if (sh.confetti || (t > 23.2 && t < 26.5)) confetti(ctx, t, 23.2);
+    if (t > MK.party && t < MK.party + 3.3) confetti(ctx, t, MK.party);
     caption(ctx, t);
     // flash on the big reveal
-    const fl = Math.max(0, 1 - Math.abs(t - 22.5) / .12);
+    const fl = Math.max(0, 1 - Math.abs(t - MK.reveal) / .12);
     if (fl) { ctx.fillStyle = `rgba(255,255,255,${fl * .8})`; ctx.fillRect(0, 0, W, H); }
     // quick fade from white at the very start, to black at the end
     if (t > LEN - .35) { ctx.fillStyle = `rgba(0,0,0,${(t - (LEN - .35)) / .35})`; ctx.fillRect(0, 0, W, H); }
   }
 
-  g.Short = { W, H, length: LEN, draw, sfx: SFX };
+  g.Short = { W, H, length: LEN, draw, sfx: SFX, vo: VO, lines: STORY.map(s => s.vo), markers: MK };
 })(typeof window !== 'undefined' ? window : globalThis);
