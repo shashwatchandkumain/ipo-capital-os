@@ -20,3 +20,14 @@ Tiphat, Turn, Walk, Wave, Think.
 - `short/short.js` holds the story (shots, captions, sound cues); open `short/index.html` to preview it in a browser
 - Re-render after edits: `node tools/render-short.cjs` (needs Playwright, ffmpeg, Python 3 with numpy)
 - Captions use the Fredoka font (SIL Open Font License, see `short/fonts/`)
+
+## Pip's voice (ElevenLabs)
+
+Pip's voice is saved in the ElevenLabs account as **"Pip"**, voice ID `nE3e2pAmgUIJxEnORTGE`
+(designed with Voice Design: warm, upbeat, playful, clear American accent; model `eleven_v4`).
+Use that ID in ElevenLabs or ask Claude to record new lines with it.
+
+The Short's lines live in `short/voice/` (`line-NN.wav` plus `voice.json`). `render-short.cjs`
+reuses them as long as the lines in `short/short.js` are unchanged. If you change a line, record it
+again with the Pip voice and update `voice.json`; otherwise the script falls back to the free
+Kokoro voice (see `tools/short-voice.py`).

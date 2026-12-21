@@ -1,66 +1,65 @@
 {
- "voice": "af_heart",
- "speed": 1.08,
+ "voice": "ElevenLabs \"Pip\" (nE3e2pAmgUIJxEnORTGE), eleven_v4",
  "lines": [
   {
-   "text": "This is Pip.",
-   "seconds": 0.796
+   "text": "Hi! I'm Pip.",
+   "seconds": 1.224
   },
   {
-   "text": "Say hi, Pip!",
-   "seconds": 0.893
+   "text": "Hey, everyone!",
+   "seconds": 0.802
   },
   {
-   "text": "Pip has one dream.",
-   "seconds": 1.135
+   "text": "I have one dream...",
+   "seconds": 1.372
   },
   {
-   "text": "To go viral.",
-   "seconds": 0.85
+   "text": "To go VIRAL!",
+   "seconds": 1.277
   },
   {
    "text": "How hard can it be?",
-   "seconds": 1.204
+   "seconds": 1.281
   },
   {
    "text": "Video one. A dance!",
-   "seconds": 1.39
+   "seconds": 2.1
   },
   {
    "text": "Three views.",
-   "seconds": 0.78
+   "seconds": 1.003
   },
   {
-   "text": "Video two. D. I. Y!",
-   "seconds": 1.515
+   "text": "Video two. D.I.Y.!",
+   "seconds": 2.581
   },
   {
-   "text": "Seven. Views.",
-   "seconds": 1.102
+   "text": "Seven... views.",
+   "seconds": 1.593
   },
   {
-   "text": "So Pip gives up.",
-   "seconds": 1.034
-  },
-  {
-   "text": "Then he posts one last video. Just him, being himself.",
-   "seconds": 3.325
-  },
-  {
-   "text": "One point two MILLION views?!",
-   "seconds": 1.542
-  },
-  {
-   "text": "Let's GO!",
-   "seconds": 0.743
-  },
-  {
-   "text": "Turns out, you just have to be you.",
+   "text": "Okay. I give up.",
    "seconds": 1.7
   },
   {
+   "text": "One last video. Just me... being me.",
+   "seconds": 3.303
+  },
+  {
+   "text": "One point two MILLION views?!",
+   "seconds": 2.456
+  },
+  {
+   "text": "Let's GO!",
+   "seconds": 0.883
+  },
+  {
+   "text": "Turns out, you just have to be you.",
+   "seconds": 2.217
+  },
+  {
    "text": "Follow for more Pip!",
-   "seconds": 1.114
+   "seconds": 1.19
   }
  ]
 }
