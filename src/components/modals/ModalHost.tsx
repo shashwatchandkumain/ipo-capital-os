@@ -21,6 +21,7 @@ import {
   transitionApplicationStatus,
   updateTotalCapital,
 } from '../../services/appService';
+import { friendlyStatus, SIMPLE_STEPS, simpleStepOf } from '../../utils/simpleStatus';
 import { getPan, normalizePan, PAN_PATTERN, setPan } from '../../services/localPrivate';
 import { useAppStore } from '../../store/useAppStore';
 import {
@@ -584,15 +585,39 @@ function ApplicationModal({
     editing?.expectedRefundDate || ''
   );
   const [listingDate, setListingDate] = useState(editing?.listingDate || '');
+  // New records default to the common case: applied and UPI approved.
   const [submittedThroughBroker, setSubmittedThroughBroker] = useState(
-    editing?.submittedThroughBroker ?? false
+    editing?.submittedThroughBroker ?? true
   );
   const [upiMandateStatus, setUpiMandateStatus] = useState<UPIMandateStatus>(
-    editing?.upiMandateStatus || 'Pending'
+    editing?.upiMandateStatus || 'Yes'
   );
   const [status, setStatus] = useState<ApplicationStatus>(
-    editing?.status || 'Recorded – Not Yet Applied'
+    editing?.status || 'Allotment Pending'
   );
+  const stageValue =
+    status === 'Allotment Pending' || status === 'Funds Blocked' || status === 'UPI Mandate Approved'
+      ? 'applied'
+      : status === 'UPI Mandate Pending' || status === 'Applied Through Broker'
+      ? 'upi'
+      : status === 'Draft' || status === 'Recorded – Not Yet Applied'
+      ? 'planning'
+      : 'other';
+  const chooseStage = (stage: string) => {
+    if (stage === 'applied') {
+      setSubmittedThroughBroker(true);
+      setUpiMandateStatus('Yes');
+      setStatus('Allotment Pending');
+    } else if (stage === 'upi') {
+      setSubmittedThroughBroker(true);
+      setUpiMandateStatus('Pending');
+      setStatus('UPI Mandate Pending');
+    } else if (stage === 'planning') {
+      setSubmittedThroughBroker(false);
+      setUpiMandateStatus('Pending');
+      setStatus('Recorded – Not Yet Applied');
+    }
+  };
   const [applicationRef, setApplicationRef] = useState(
     editing?.applicationRef || ''
   );
@@ -941,46 +966,23 @@ function ApplicationModal({
           </div>
         </div>
 
-        <div className="form-row-3">
-          <div className="field">
-            <label className="field-label">Submitted via broker?</label>
-            <select
-              className="select"
-              value={submittedThroughBroker ? 'yes' : 'no'}
-              onChange={(e) => setSubmittedThroughBroker(e.target.value === 'yes')}
-            >
-              <option value="no">No (not yet applied)</option>
-              <option value="yes">Yes (applied manually)</option>
-            </select>
-          </div>
-          <div className="field">
-            <label className="field-label">UPI mandate approved?</label>
-            <select
-              className="select"
-              value={upiMandateStatus}
-              onChange={(e) =>
-                setUpiMandateStatus(e.target.value as UPIMandateStatus)
-              }
-            >
-              <option value="Pending">Pending</option>
-              <option value="Yes">Yes (funds blocked)</option>
-              <option value="No">No / Rejected</option>
-            </select>
-          </div>
-          <div className="field">
-            <label className="field-label">Application status</label>
-            <select
-              className="select"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as ApplicationStatus)}
-            >
-              {APPLICATION_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="field">
+          <label className="field-label">Where are you?</label>
+          <select
+            className="select"
+            value={stageValue}
+            onChange={(e) => chooseStage(e.target.value)}
+          >
+            <option value="applied">Applied · UPI approved · waiting for allotment</option>
+            <option value="upi">Applied · UPI not approved yet</option>
+            <option value="planning">Planning · not applied yet</option>
+            {stageValue === 'other' && (
+              <option value="other">Current: {friendlyStatus(status)}</option>
+            )}
+          </select>
+          <span className="field-hint">
+            Later steps (allotted, refund, sold) are one tap from “Status” on the application.
+          </span>
         </div>
 
         <div className="form-row">
@@ -1032,6 +1034,7 @@ function TransitionModal({
   const acc = profiles.find((p) => p.id === app.accountId);
 
   const [targetStatus, setTargetStatus] = useState<ApplicationStatus>(app.status);
+  const [advanced, setAdvanced] = useState(false);
   const [debitedAmount, setDebitedAmount] = useState(
     String(app.debitedAmount || (targetStatus === 'Allotted' ? app.amount : 0))
   );
@@ -1063,10 +1066,23 @@ function TransitionModal({
     showReleaseFields ? Number(releasedAmount) || 0 : app.releasedAmount
   );
 
+  const chooseStatus = (next: ApplicationStatus) => {
+    setTargetStatus(next);
+    if (next === 'Allotted') {
+      setDebitedAmount(String(app.amount));
+      setSharesAllotted(String(app.lots * app.lotSize));
+    } else if (next === 'Partially Released') {
+      setReleasedAmount(String(Math.max(0, effBlocked - app.debitedAmount)));
+    }
+  };
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     await transitionApplicationStatus(app.id, {
       targetStatus,
+      ...(targetStatus === 'Allotment Pending'
+        ? { upiMandateStatus: 'Yes' as const, submittedThroughBroker: true }
+        : {}),
       debitedAmount: showAllotmentFields ? Number(debitedAmount) || 0 : undefined,
       sharesAllotted: showAllotmentFields ? Number(sharesAllotted) || 0 : undefined,
       releasedAmount:
@@ -1083,13 +1099,13 @@ function TransitionModal({
         listingSellPrice !== '' ? Number(listingSellPrice) : undefined,
     });
     await refresh();
-    pushToast(`Updated status to "${targetStatus}"`, 'success');
+    pushToast(`Status: ${friendlyStatus(targetStatus)}`, 'success');
     onClose();
   };
 
   return (
     <Modal
-      title="Update application status"
+      title="What happened?"
       eyebrow={`${ipo?.name || 'IPO'} · ${acc?.nickname || 'Account'}`}
       onClose={onClose}
     >
@@ -1115,23 +1131,33 @@ function TransitionModal({
       </div>
 
       <form onSubmit={onSubmit}>
+        {!advanced && (
+          <div className="step-options" role="radiogroup" aria-label="What happened?">
+            {SIMPLE_STEPS.map((step) => (
+              <button
+                key={step.id}
+                type="button"
+                role="radio"
+                aria-checked={targetStatus === step.target}
+                className={`step-option ${
+                  simpleStepOf(targetStatus) === step.id ? 'active' : ''
+                }`}
+                onClick={() => chooseStatus(step.target)}
+              >
+                <strong>{step.label}</strong>
+                <small>{step.hint}</small>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {advanced && (
         <div className="field">
           <label className="field-label">New status</label>
           <select
             className="select"
             value={targetStatus}
-            onChange={(e) => {
-              const s = e.target.value as ApplicationStatus;
-              setTargetStatus(s);
-              if (s === 'Allotted') {
-                setDebitedAmount(String(app.amount));
-                setSharesAllotted(String(app.lots * app.lotSize));
-              } else if (s === 'Partially Released') {
-                setReleasedAmount(
-                  String(Math.max(0, effBlocked - app.debitedAmount))
-                );
-              }
-            }}
+            onChange={(e) => chooseStatus(e.target.value as ApplicationStatus)}
           >
             {APPLICATION_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -1141,7 +1167,18 @@ function TransitionModal({
           </select>
         </div>
 
-        {showAllotmentFields && (
+        )}
+
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          style={{ marginBottom: 12 }}
+          onClick={() => setAdvanced((v) => !v)}
+        >
+          {advanced ? 'Simple options' : 'Advanced (all statuses, partial allotment)'}
+        </button>
+
+        {advanced && showAllotmentFields && (
           <div className="form-row">
             <div className="field">
               <label className="field-label">Actual amount debited (₹)</label>
@@ -1202,7 +1239,7 @@ function TransitionModal({
           targetStatus === 'Completed') && (
           <div className="field">
             <label className="field-label">
-              Listing sell price per share (₹, optional for realized P&L)
+              Sell price per share (₹, optional — for your profit)
             </label>
             <input
               className="input"
@@ -1216,17 +1253,13 @@ function TransitionModal({
           </div>
         )}
 
-        <p className="muted-note">
-          State transitions are idempotent — repeating an update will never
-          double-deduct or double-release capital.
-        </p>
 
         <div className="modal-footer">
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Cancel
           </button>
           <button type="submit" className="btn btn-primary">
-            <CheckCircle2 size={15} /> Apply status update
+            <CheckCircle2 size={15} /> Save
           </button>
         </div>
       </form>

@@ -1258,3 +1258,40 @@ button.ipo-summary-item:hover { border-color: var(--border-strong); }
 .gmp-chip.active { color: var(--text-inverse); background: var(--accent-green); border-color: var(--accent-green); }
 .gmp-chip.hot:not(.active) { color: var(--accent-green); border-color: var(--accent-green-border); }
 .gmp-filter .cell-sub { margin-left: auto; }
+
+/* ---------- Watchlist star ---------- */
+.ipo-card-head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.star-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.star-btn:hover { color: var(--accent-amber); border-color: var(--accent-amber-border); }
+.star-btn.on { color: var(--accent-amber); background: var(--accent-amber-soft); border-color: var(--accent-amber-border); }
+
+/* ---------- Simple status steps ---------- */
+.step-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.step-option {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.step-option:hover { border-color: var(--border-strong); }
+.step-option.active { border-color: var(--accent-green); background: var(--accent-green-soft); box-shadow: 0 0 0 1px var(--accent-green) inset; }
+.step-option strong { font-size: 13px; }
+.step-option small { font-size: 11.5px; color: var(--text-muted); }

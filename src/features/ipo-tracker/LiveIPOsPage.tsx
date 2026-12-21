@@ -6,6 +6,7 @@ import {
   Plus,
   Radio,
   RefreshCw,
+  Star,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -14,6 +15,7 @@ import { Badge, ConfirmDialog, EmptyState } from '../../components/ui';
 import { calculatedAmount } from '../../finance';
 import { deleteIPOIssue } from '../../services/appService';
 import { getActiveProvider } from '../../services/gmpProvider';
+import { getWatchlist, toggleWatchlist } from '../../services/localPrivate';
 import { useAppStore } from '../../store/useAppStore';
 import type { IPOIssue, IPOStatus } from '../../types/domain';
 import { gmpEstimate } from '../../utils/gmp';
@@ -26,7 +28,7 @@ import {
   todayISO,
 } from '../../utils/format';
 
-type IPOTab = 'LIVE' | 'Open' | 'Upcoming' | 'LISTING' | 'ALL';
+type IPOTab = 'LIVE' | 'WATCH' | 'Open' | 'Upcoming' | 'LISTING' | 'ALL';
 type CategoryFilter = 'ALL' | 'Mainboard' | 'SME';
 type SortKey = 'date' | 'profit';
 
@@ -94,6 +96,7 @@ export function LiveIPOsPage() {
   const [category, setCategory] = useState<CategoryFilter>('ALL');
   const [sort, setSort] = useState<SortKey>('date');
   const [minGmpPct, setMinGmpPct] = useState<GmpFilter>(0);
+  const [watchlist, setWatchlist] = useState<Set<string>>(() => getWatchlist());
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [confirmDelete, setConfirmDelete] = useState<IPOIssue | null>(null);
 
@@ -130,6 +133,7 @@ export function LiveIPOsPage() {
     const q = globalQuery.trim().toLowerCase();
     const list = rows.filter((i) => {
       if (tab === 'LIVE' && i.derivedStatus !== 'Open' && i.derivedStatus !== 'Upcoming') return false;
+      if (tab === 'WATCH' && !watchlist.has(i.id)) return false;
       if (tab === 'Open' && i.derivedStatus !== 'Open') return false;
       if (tab === 'Upcoming' && i.derivedStatus !== 'Upcoming') return false;
       if (tab === 'LISTING' && !isListingSoon(i)) return false;
@@ -152,7 +156,7 @@ export function LiveIPOsPage() {
     });
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, tab, category, sort, minGmpPct, globalQuery]);
+  }, [rows, tab, category, sort, minGmpPct, watchlist, globalQuery]);
 
   const best = useMemo(
     () =>
@@ -261,6 +265,7 @@ export function LiveIPOsPage() {
           {(
             [
               ['LIVE', 'Open + Upcoming'],
+              ['WATCH', `★ Watchlist${watchlist.size ? ` (${watchlist.size})` : ''}`],
               ['Open', 'Open'],
               ['Upcoming', 'Upcoming'],
               ['LISTING', 'Listing soon'],
@@ -323,10 +328,18 @@ export function LiveIPOsPage() {
         <section className="card">
           <EmptyState
             icon={<Radio size={20} />}
-            title={ipos.length === 0 ? 'No IPO data yet' : 'Nothing here right now'}
+            title={
+              ipos.length === 0
+                ? 'No IPO data yet'
+                : tab === 'WATCH' && watchlist.size === 0
+                ? 'Watchlist is empty'
+                : 'Nothing here right now'
+            }
             description={
               ipos.length === 0
                 ? 'Tap Refresh to load live IPOs and GMP.'
+                : tab === 'WATCH' && watchlist.size === 0
+                ? 'Tap the ★ on any IPO card to keep it here.'
                 : minGmpPct > 0
                 ? `No IPO in this view has GMP above ${minGmpPct}%.`
                 : 'No IPOs match this filter.'
@@ -342,6 +355,8 @@ export function LiveIPOsPage() {
                 ipo={i}
                 today={today}
                 showGmp={settings.gmpEnabled}
+                starred={watchlist.has(i.id)}
+                onToggleStar={() => setWatchlist(toggleWatchlist(i.id))}
                 onRecord={() => openModal({ kind: 'application', presetIpoId: i.id })}
                 onEdit={() => openModal({ kind: 'ipo', editing: i })}
                 onDelete={() => setConfirmDelete(i)}
@@ -375,6 +390,8 @@ function IPOCard({
   ipo: i,
   today,
   showGmp,
+  starred,
+  onToggleStar,
   onRecord,
   onEdit,
   onDelete,
@@ -382,6 +399,8 @@ function IPOCard({
   ipo: Row;
   today: string;
   showGmp: boolean;
+  starred: boolean;
+  onToggleStar: () => void;
   onRecord: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -402,7 +421,19 @@ function IPOCard({
             {i.appliedCount > 0 && <Badge tone="green">Applied ×{i.appliedCount}</Badge>}
           </div>
         </div>
-        <span className={`ipo-card-timing ${phase.tone === 'red' ? 'text-red' : ''}`}>{timingLabel(i, today)}</span>
+        <div className="ipo-card-head-right">
+          <span className={`ipo-card-timing ${phase.tone === 'red' ? 'text-red' : ''}`}>{timingLabel(i, today)}</span>
+          <button
+            type="button"
+            className={`star-btn ${starred ? 'on' : ''}`}
+            aria-pressed={starred}
+            aria-label={starred ? 'Remove from watchlist' : 'Add to watchlist'}
+            title={starred ? 'Remove from watchlist' : 'Add to watchlist'}
+            onClick={onToggleStar}
+          >
+            <Star size={16} fill={starred ? 'currentColor' : 'none'} />
+          </button>
+        </div>
       </header>
 
       <div className={`ipo-profit ${profitTone}`}>

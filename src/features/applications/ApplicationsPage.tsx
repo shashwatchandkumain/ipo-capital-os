@@ -14,6 +14,7 @@ import { deleteApplication } from '../../services/appService';
 import { useAppStore } from '../../store/useAppStore';
 import type { ApplicationStatus, IPOApplication } from '../../types/domain';
 import { gmpEstimate } from '../../utils/gmp';
+import { friendlyStatus } from '../../utils/simpleStatus';
 import { csvEscape, downloadBlob, formatINR, formatShortDate } from '../../utils/format';
 import { AllotmentModal } from './AllotmentModal';
 
@@ -290,7 +291,7 @@ export function ApplicationsPage() {
                           </span>
                         </div>
                         <div className="app-row-status">
-                          <Badge tone={statusBadgeTone(a.status)}>{a.status}</Badge>
+                          <Badge tone={statusBadgeTone(a.status)}>{friendlyStatus(a.status)}</Badge>
                           <span className="cell-sub tabular">
                             {blk > 0
                               ? `Blocked ${formatINR(blk)}`

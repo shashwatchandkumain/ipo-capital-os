@@ -11,6 +11,7 @@ import {
 import { useAppStore } from '../../store/useAppStore';
 import type { DematProfile, IPOApplication, IPOIssue } from '../../types/domain';
 import { gmpEstimate } from '../../utils/gmp';
+import { friendlyStatus } from '../../utils/simpleStatus';
 import { formatINR, formatShortDate } from '../../utils/format';
 
 const DONE_STATUSES = new Set([
@@ -143,7 +144,7 @@ export function AllotmentModal({
                 </div>
                 <div className="allot-actions">
                   {done ? (
-                    <Badge tone={statusBadgeTone(a.status)}>{a.status}</Badge>
+                    <Badge tone={statusBadgeTone(a.status)}>{friendlyStatus(a.status)}</Badge>
                   ) : (
                     <>
                       <button

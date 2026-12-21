@@ -77,3 +77,27 @@ export const ALLOTMENT_SITES: AllotmentSite[] = [
   { id: 'nse', label: 'NSE', hint: 'Works for every NSE-listed IPO', url: 'https://www.nseindia.com/invest/check-trades-bids-verify-ipo-bids' },
   { id: 'ipocheckr', label: 'IPOCheckr', hint: 'Checks all your saved PANs at once', url: 'https://ipocheckr.in/' },
 ];
+
+const WATCHLIST_KEY = 'ipo-os-watchlist';
+
+/** Starred IPO ids. Device-only, like the PANs. */
+export function getWatchlist(): Set<string> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(WATCHLIST_KEY) || '[]');
+    return new Set(Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function toggleWatchlist(ipoId: string): Set<string> {
+  const next = getWatchlist();
+  if (next.has(ipoId)) next.delete(ipoId);
+  else next.add(ipoId);
+  try {
+    localStorage.setItem(WATCHLIST_KEY, JSON.stringify([...next]));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
