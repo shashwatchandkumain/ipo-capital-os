@@ -4,12 +4,9 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Bell,
-  Building2,
-  CalendarDays,
-  ChartNoAxesCombined,
   CheckCheck,
+  IdCard,
   Info,
-  LayoutDashboard,
   Menu,
   Moon,
   PanelLeftClose,
@@ -27,24 +24,18 @@ import { useAppStore } from '../store/useAppStore';
 import { formatDate } from '../utils/format';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/', label: 'Live IPOs & GMP', icon: Radio, end: true },
+  { to: '/applications', label: 'My Applications', icon: Wallet, countKey: 'apps' as const },
+  { to: '/accounts', label: 'PANs / Demat', icon: IdCard, countKey: 'accs' as const },
   { to: '/rotation', label: 'Capital Rotation', icon: ArrowLeftRight },
-  { to: '/applications', label: 'Applications', icon: Wallet, countKey: 'apps' as const },
-  { to: '/accounts', label: 'Demat Accounts', icon: Building2, countKey: 'accs' as const },
-  { to: '/ipos', label: 'Live IPOs', icon: Radio },
-  { to: '/calendar', label: 'IPO Calendar', icon: CalendarDays },
-  { to: '/analytics', label: 'Analytics', icon: ChartNoAxesCombined },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
-  '/': 'Dashboard',
-  '/rotation': 'Capital Rotation Planner',
-  '/applications': 'Applications (Record Only)',
-  '/accounts': 'Demat Accounts',
-  '/ipos': 'Live IPO Tracker',
-  '/calendar': 'IPO Calendar',
-  '/analytics': 'Analytics & Reports',
+  '/': 'Live IPOs & GMP',
+  '/rotation': 'Capital Rotation',
+  '/applications': 'My Applications',
+  '/accounts': 'PANs / Demat',
   '/settings': 'Settings',
 };
 
@@ -73,7 +64,7 @@ export function AppLayout() {
   const navigate = useNavigate();
 
   const unreadCount = notifications.filter((n) => !n.read).length;
-  const pageTitle = ROUTE_TITLES[location.pathname] || 'Dashboard';
+  const pageTitle = ROUTE_TITLES[location.pathname] || 'Live IPOs & GMP';
 
   useEffect(() => {
     setMobileOpen(false);
@@ -205,8 +196,6 @@ export function AppLayout() {
               <Menu size={19} />
             </button>
             <div className="breadcrumb">
-              <span>Workspace</span>
-              <span>/</span>
               <strong>{pageTitle}</strong>
             </div>
           </div>
@@ -317,7 +306,7 @@ export function AppLayout() {
                           onClick={() => {
                             markNotificationRead(n.dedupeKey);
                             setNotifOpen(false);
-                            if (n.relatedType === 'ipo') navigate('/ipos');
+                            if (n.relatedType === 'ipo') navigate('/');
                             else if (n.relatedType === 'application')
                               navigate('/applications');
                             else if (n.relatedType === 'settings')

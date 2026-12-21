@@ -4,37 +4,38 @@ import {
   Download,
   Edit3,
   Plus,
-  ShieldCheck,
+  SearchCheck,
   Trash2,
   Wallet,
 } from 'lucide-react';
-import {
-  Badge,
-  ConfirmDialog,
-  EmptyState,
-  PageHeader,
-  statusBadgeTone,
-} from '../../components/ui';
+import { Badge, ConfirmDialog, EmptyState, statusBadgeTone } from '../../components/ui';
 import { remainingBlockedForApp, reservedForApp } from '../../finance';
 import { deleteApplication } from '../../services/appService';
 import { useAppStore } from '../../store/useAppStore';
-import {
-  APPLICATION_STATUSES,
-  type IPOApplication,
-} from '../../types/domain';
-import {
-  csvEscape,
-  downloadBlob,
-  formatDate,
-  formatINR,
-} from '../../utils/format';
+import type { ApplicationStatus, IPOApplication } from '../../types/domain';
+import { gmpEstimate } from '../../utils/gmp';
+import { csvEscape, downloadBlob, formatINR, formatShortDate } from '../../utils/format';
+import { AllotmentModal } from './AllotmentModal';
+
+/** Nothing left to do: refund fully back or position closed. Hidden from the Active view. */
+const FINISHED = new Set<ApplicationStatus>(['Fully Released', 'Completed']);
+
+/** Applications whose allotment outcome is already known. */
+const SETTLED = new Set<ApplicationStatus>([
+  'Allotted',
+  'Partially Allotted',
+  'Not Allotted',
+  'Refund Pending',
+  'Partially Released',
+  'Fully Released',
+  'Completed',
+]);
 
 export function ApplicationsPage() {
   const {
     applications,
     ipos,
     profiles,
-    settings,
     globalQuery,
     openModal,
     refresh,
@@ -42,7 +43,8 @@ export function ApplicationsPage() {
   } = useAppStore();
 
   const [accountFilter, setAccountFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [view, setView] = useState<'ACTIVE' | 'ALL'>('ACTIVE');
+  const [allotFor, setAllotFor] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<IPOApplication | null>(null);
 
   const ipoMap = useMemo(() => new Map(ipos.map((i) => [i.id, i])), [ipos]);
@@ -53,7 +55,7 @@ export function ApplicationsPage() {
     return applications
       .filter((a) => {
         if (accountFilter !== 'ALL' && a.accountId !== accountFilter) return false;
-        if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
+        if (view === 'ACTIVE' && FINISHED.has(a.status)) return false;
         if (q) {
           const ipoName = (ipoMap.get(a.ipoId)?.name || '').toLowerCase();
           const accName = (accMap.get(a.accountId)?.nickname || '').toLowerCase();
@@ -70,7 +72,30 @@ export function ApplicationsPage() {
         return true;
       })
       .sort((a, b) => b.applicationDate.localeCompare(a.applicationDate));
-  }, [applications, accountFilter, statusFilter, globalQuery, ipoMap, accMap]);
+  }, [applications, accountFilter, view, globalQuery, ipoMap, accMap]);
+
+  const activeCount = useMemo(
+    () => new Set(applications.filter((a) => !FINISHED.has(a.status)).map((a) => a.ipoId)).size,
+    [applications]
+  );
+
+  const groups = useMemo(() => {
+    const byIpo = new Map<string, IPOApplication[]>();
+    for (const a of filtered) {
+      const list = byIpo.get(a.ipoId) || [];
+      list.push(a);
+      byIpo.set(a.ipoId, list);
+    }
+    return [...byIpo.entries()]
+      .map(([ipoId, apps]) => ({ ipoId, ipo: ipoMap.get(ipoId), apps }))
+      .sort((x, y) =>
+        (y.ipo?.allotmentDate || y.apps[0].applicationDate).localeCompare(
+          x.ipo?.allotmentDate || x.apps[0].applicationDate
+        )
+      );
+  }, [filtered, ipoMap]);
+
+  const allotGroup = allotFor ? groups.find((g) => g.ipoId === allotFor) : undefined;
 
   const handleExportCSV = () => {
     const headers = [
@@ -136,78 +161,73 @@ export function ApplicationsPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="RECORD ONLY · MANUAL BROKER TRACKER"
-        title="Applications"
-        subtitle="Track applications you manually submit through Groww or other brokers. Saving a record here never submits an IPO order or initiates UPI."
-        actions={
-          <>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={filtered.length === 0}
-              onClick={handleExportCSV}
-            >
-              <Download size={14} /> Export CSV
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => openModal({ kind: 'application' })}
-            >
-              <Plus size={15} /> Record Application
-            </button>
-          </>
-        }
-      />
-
-      <div className="alert alert-green">
-        <ShieldCheck size={16} />
-        <span>
-          Recording an application reserves capital. Confirming UPI mandate
-          moves it to blocked. Confirming allotment records actual debit. Only
-          confirmed refund release restores available capital.
-        </span>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">My Applications</h1>
+          <p className="page-subtitle">
+            Record only — saving here never applies to an IPO or starts a UPI mandate.
+          </p>
+        </div>
+        <div className="page-actions">
+          <button
+            type="button"
+            className="icon-btn bordered"
+            title="Export CSV"
+            aria-label="Export CSV"
+            disabled={filtered.length === 0}
+            onClick={handleExportCSV}
+          >
+            <Download size={15} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => openModal({ kind: 'application' })}
+          >
+            <Plus size={15} /> Record Application
+          </button>
+        </div>
       </div>
 
       <div className="toolbar">
-        <div className="toolbar-group">
-          <select
-            className="inline-select"
-            value={accountFilter}
-            onChange={(e) => setAccountFilter(e.target.value)}
-            aria-label="Filter by Demat account"
-          >
-            <option value="ALL">All Demat accounts</option>
-            {profiles.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.nickname}
-              </option>
-            ))}
-          </select>
-          <select
-            className="inline-select"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            aria-label="Filter by status"
-          >
-            <option value="ALL">All statuses</option>
-            {APPLICATION_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+        <div className="tabs-bar">
+          {(
+            [
+              ['ACTIVE', `Active (${activeCount})`],
+              ['ALL', 'All'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`tab-btn ${view === id ? 'active' : ''}`}
+              onClick={() => setView(id)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <span className="cell-sub">{filtered.length} record(s)</span>
+        <select
+          className="inline-select"
+          value={accountFilter}
+          onChange={(e) => setAccountFilter(e.target.value)}
+          aria-label="Filter by PAN / account"
+        >
+          <option value="ALL">All PANs</option>
+          {profiles.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.nickname}
+            </option>
+          ))}
+        </select>
       </div>
 
-      <section className="card card-flush">
-        {filtered.length === 0 ? (
+      {groups.length === 0 ? (
+        <section className="card">
           <EmptyState
             icon={<Wallet size={20} />}
-            title="No applications recorded"
-            description="After applying manually through Groww or another broker, use 'Record Application' to track capital lockup and refund dates."
+            title={applications.length === 0 ? 'No applications yet' : 'Nothing active'}
+            description="After applying through Groww or another app, record it here to track money blocked, allotment and refunds."
             action={
               <button
                 type="button"
@@ -218,101 +238,74 @@ export function ApplicationsPage() {
               </button>
             }
           />
-        ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>IPO</th>
-                  <th>Account / Broker</th>
-                  <th>Applied</th>
-                  <th className="text-right">Lots / Amount</th>
-                  <th>Status</th>
-                  <th className="text-right">Reserved / Blocked</th>
-                  <th className="text-right">Debited / Released</th>
-                  <th>Expected Refund</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((a) => {
-                  const resNow = reservedForApp(a);
-                  const blkNow = remainingBlockedForApp(a);
-                  return (
-                    <tr key={a.id}>
-                      <td>
-                        <span className="cell-primary">
-                          {ipoMap.get(a.ipoId)?.name || 'Removed IPO'}
-                        </span>
-                        <span className="cell-sub">
-                          {a.applicationRef || a.retailCategory}
-                        </span>
-                      </td>
-                      <td>
-                        <div>{accMap.get(a.accountId)?.nickname || 'Removed'}</div>
-                        <span className="cell-sub">{a.broker}</span>
-                      </td>
-                      <td>
-                        {formatDate(a.applicationDate, settings.dateFormat)}
-                        <span className="cell-sub">
-                          UPI: {a.upiMandateStatus}
-                        </span>
-                      </td>
-                      <td className="text-right tabular">
-                        <strong style={{ color: 'var(--text-primary)' }}>
-                          {formatINR(a.amount)}
+        </section>
+      ) : (
+        <div className="stack-md">
+          {groups.map(({ ipoId, ipo, apps }) => {
+            const totalAmount = apps.reduce((sum, a) => sum + a.amount, 0);
+            const totalEst = ipo
+              ? apps.reduce((sum, a) => sum + (gmpEstimate(ipo, a.lots * a.lotSize)?.profit ?? 0), 0)
+              : 0;
+            const hasGmp = !!ipo && ipo.gmpPrice != null;
+            const pending = apps.filter((a) => !SETTLED.has(a.status)).length;
+            return (
+              <section key={ipoId} className="card card-flush app-group">
+                <header className="app-group-head">
+                  <div style={{ minWidth: 0 }}>
+                    <h3 className="ipo-card-name">{ipo?.name || 'Removed IPO'}</h3>
+                    <span className="cell-sub">
+                      {apps.length} PAN{apps.length > 1 ? 's' : ''} · {formatINR(totalAmount)} · Allotment{' '}
+                      {formatShortDate(ipo?.allotmentDate)} · Listing {formatShortDate(ipo?.listingDate)}
+                    </span>
+                  </div>
+                  <div className="app-group-right">
+                    {hasGmp && (
+                      <div className={`app-group-est ${totalEst >= 0 ? 'text-green' : ''}`}>
+                        <small>GMP est. profit</small>
+                        <strong className="tabular">
+                          {totalEst < 0 ? '−' : ''}
+                          {formatINR(Math.abs(totalEst))}
                         </strong>
-                        <span className="cell-sub">
-                          {a.lots} lot(s) · ₹{a.issuePrice}
-                          {a.amountOverridden ? ' (override)' : ''}
-                        </span>
-                      </td>
-                      <td>
-                        <Badge tone={statusBadgeTone(a.status)}>
-                          {a.status}
-                        </Badge>
-                      </td>
-                      <td className="text-right tabular">
-                        {resNow > 0 && (
-                          <div style={{ color: 'var(--accent-blue)' }}>
-                            Res: {formatINR(resNow)}
-                          </div>
-                        )}
-                        {blkNow > 0 && (
-                          <div style={{ color: 'var(--accent-amber)' }}>
-                            Blk: {formatINR(blkNow)}
-                          </div>
-                        )}
-                        {resNow === 0 && blkNow === 0 && '—'}
-                      </td>
-                      <td className="text-right tabular">
-                        {a.debitedAmount > 0 && (
-                          <div style={{ color: 'var(--accent-violet)' }}>
-                            Deb: {formatINR(a.debitedAmount)}
-                          </div>
-                        )}
-                        {a.releasedAmount > 0 && (
-                          <div style={{ color: 'var(--accent-green)' }}>
-                            Rel: {formatINR(a.releasedAmount)}
-                          </div>
-                        )}
-                        {a.debitedAmount === 0 && a.releasedAmount === 0 && '—'}
-                      </td>
-                      <td>
-                        {a.actualReleaseDate ? (
-                          <span style={{ color: 'var(--accent-green)' }}>
-                            {formatDate(a.actualReleaseDate, settings.dateFormat)}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${pending > 0 ? 'btn-primary' : 'btn-secondary'}`}
+                      onClick={() => setAllotFor(ipoId)}
+                    >
+                      <SearchCheck size={13} /> Check allotment
+                    </button>
+                  </div>
+                </header>
+                <div className="app-rows">
+                  {apps.map((a) => {
+                    const acc = accMap.get(a.accountId);
+                    const blk = remainingBlockedForApp(a) + reservedForApp(a);
+                    return (
+                      <div key={a.id} className="app-row">
+                        <div className="app-row-who">
+                          <strong>{acc?.nickname || 'Removed'}</strong>
+                          <span className="cell-sub">
+                            {acc?.maskedPan || a.broker} · {a.lots} lot · {formatINR(a.amount)}
                           </span>
-                        ) : (
-                          formatDate(a.expectedRefundDate, settings.dateFormat)
-                        )}
-                      </td>
-                      <td className="text-right">
-                        <div className="flex-row" style={{ justifyContent: 'flex-end', gap: 4 }}>
+                        </div>
+                        <div className="app-row-status">
+                          <Badge tone={statusBadgeTone(a.status)}>{a.status}</Badge>
+                          <span className="cell-sub tabular">
+                            {blk > 0
+                              ? `Blocked ${formatINR(blk)}`
+                              : a.releasedAmount > 0
+                              ? `Refunded ${formatINR(a.releasedAmount)}`
+                              : a.debitedAmount > 0
+                              ? `Debited ${formatINR(a.debitedAmount)}`
+                              : ''}
+                          </span>
+                        </div>
+                        <div className="app-row-actions">
                           <button
                             type="button"
-                            className="btn btn-secondary btn-sm"
-                            title="Update status / allotment / refund"
+                            className="btn btn-ghost btn-sm"
+                            title="Update status / refund / sell price"
                             onClick={() => openModal({ kind: 'transition', app: a })}
                           >
                             <ArrowUpDown size={12} /> Status
@@ -321,9 +314,7 @@ export function ApplicationsPage() {
                             type="button"
                             className="icon-btn"
                             title="Edit record"
-                            onClick={() =>
-                              openModal({ kind: 'application', editing: a })
-                            }
+                            onClick={() => openModal({ kind: 'application', editing: a })}
                           >
                             <Edit3 size={14} />
                           </button>
@@ -336,15 +327,24 @@ export function ApplicationsPage() {
                             <Trash2 size={14} />
                           </button>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {allotGroup && (
+        <AllotmentModal
+          ipo={allotGroup.ipo}
+          apps={allotGroup.apps}
+          accMap={accMap}
+          onClose={() => setAllotFor(null)}
+        />
+      )}
 
       {confirmDelete && (
         <ConfirmDialog

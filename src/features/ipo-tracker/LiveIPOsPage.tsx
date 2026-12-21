@@ -6,39 +6,61 @@ import {
   Plus,
   Radio,
   RefreshCw,
-  ShieldCheck,
   Trash2,
+  TrendingDown,
+  TrendingUp,
 } from 'lucide-react';
-import {
-  Badge,
-  ConfirmDialog,
-  EmptyState,
-  PageHeader,
-  statusBadgeTone,
-} from '../../components/ui';
+import { Badge, ConfirmDialog, EmptyState, statusBadgeTone } from '../../components/ui';
 import { calculatedAmount } from '../../finance';
 import { deleteIPOIssue } from '../../services/appService';
 import { getActiveProvider } from '../../services/gmpProvider';
-import { isSupabaseConfigured } from '../../services/supabaseClient';
 import { useAppStore } from '../../store/useAppStore';
-import type { IPOIssue } from '../../types/domain';
+import type { IPOIssue, IPOStatus } from '../../types/domain';
+import { gmpEstimate } from '../../utils/gmp';
 import {
+  daysBetweenISO,
   deriveIPOStatus,
-  formatDate,
   formatINR,
+  formatShortDate,
   formatTimestamp,
   todayISO,
 } from '../../utils/format';
 
-type IPOTab = 'ALL' | 'Open' | 'Upcoming' | 'Closed' | 'Listed' | 'Mainboard' | 'SME';
+type IPOTab = 'LIVE' | 'Open' | 'Upcoming' | 'LISTING' | 'ALL';
+type CategoryFilter = 'ALL' | 'Mainboard' | 'SME';
+type SortKey = 'date' | 'profit';
+
+const PAGE_SIZE = 30;
+
+interface Row extends IPOIssue {
+  derivedStatus: IPOStatus;
+  minRetail: number;
+  profitPerLot: number | null;
+  appliedCount: number;
+}
+
+function timingLabel(i: Row, today: string): string {
+  if (i.derivedStatus === 'Open') {
+    const d = daysBetweenISO(today, i.closeDate);
+    return d <= 0 ? 'Closes today' : d === 1 ? 'Closes tomorrow' : `Closes in ${d} days`;
+  }
+  if (i.derivedStatus === 'Upcoming') {
+    const d = daysBetweenISO(today, i.openDate);
+    return d <= 1 ? 'Opens tomorrow' : `Opens ${formatShortDate(i.openDate)}`;
+  }
+  if (i.derivedStatus === 'Closed' && i.listingDate && i.listingDate >= today) {
+    return `Lists ${formatShortDate(i.listingDate)}`;
+  }
+  return i.listingDate ? `Listed ${formatShortDate(i.listingDate)}` : '';
+}
 
 export function LiveIPOsPage() {
   const {
     ipos,
+    applications,
     settings,
     globalQuery,
     syncing,
-    apiMessage,
     apiError,
     syncFromProvider,
     openModal,
@@ -46,54 +68,71 @@ export function LiveIPOsPage() {
     pushToast,
   } = useAppStore();
 
-  const [tab, setTab] = useState<IPOTab>('ALL');
-  const [onlyWithGmp, setOnlyWithGmp] = useState(false);
-  const [maxInvestment, setMaxInvestment] = useState<string>('');
+  const [tab, setTab] = useState<IPOTab>('LIVE');
+  const [category, setCategory] = useState<CategoryFilter>('ALL');
+  const [sort, setSort] = useState<SortKey>('date');
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [confirmDelete, setConfirmDelete] = useState<IPOIssue | null>(null);
 
   const provider = getActiveProvider();
   const today = todayISO();
 
-  const normalized = useMemo(
-    () =>
-      ipos.map((i) => ({
-        ...i,
-        derivedStatus: deriveIPOStatus(
-          i.openDate,
-          i.closeDate,
-          i.listingDate,
-          today,
-          i.status
-        ),
-        minRetail: calculatedAmount(i.priceMax, i.lotSize, i.retailMinLots || 1),
-      })),
-    [ipos, today]
+  const rows = useMemo<Row[]>(() => {
+    const appliedByIpo = new Map<string, number>();
+    for (const a of applications) appliedByIpo.set(a.ipoId, (appliedByIpo.get(a.ipoId) || 0) + 1);
+    return ipos.map((i) => ({
+      ...i,
+      derivedStatus: deriveIPOStatus(i.openDate, i.closeDate, i.listingDate, today, i.status),
+      minRetail: calculatedAmount(i.priceMax, i.lotSize, i.retailMinLots || 1),
+      profitPerLot: gmpEstimate(i)?.profit ?? null,
+      appliedCount: appliedByIpo.get(i.id) || 0,
+    }));
+  }, [ipos, applications, today]);
+
+  const isListingSoon = (i: Row) =>
+    i.derivedStatus === 'Closed' && !!i.listingDate && i.listingDate >= today;
+
+  const counts = useMemo(
+    () => ({
+      open: rows.filter((i) => i.derivedStatus === 'Open').length,
+      upcoming: rows.filter((i) => i.derivedStatus === 'Upcoming').length,
+      listing: rows.filter(isListingSoon).length,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows]
   );
 
   const filtered = useMemo(() => {
     const q = globalQuery.trim().toLowerCase();
-    const maxAmt = maxInvestment ? Number(maxInvestment) : Infinity;
-
-    return normalized.filter((i) => {
+    const list = rows.filter((i) => {
+      if (tab === 'LIVE' && i.derivedStatus !== 'Open' && i.derivedStatus !== 'Upcoming') return false;
       if (tab === 'Open' && i.derivedStatus !== 'Open') return false;
       if (tab === 'Upcoming' && i.derivedStatus !== 'Upcoming') return false;
-      if (tab === 'Closed' && i.derivedStatus !== 'Closed') return false;
-      if (tab === 'Listed' && i.derivedStatus !== 'Listed') return false;
-      if (tab === 'Mainboard' && i.category !== 'Mainboard') return false;
-      if (tab === 'SME' && i.category !== 'SME') return false;
-      if (onlyWithGmp && i.gmpPrice == null) return false;
-      if (i.minRetail > maxAmt) return false;
-      if (
-        q &&
-        !i.name.toLowerCase().includes(q) &&
-        !i.company.toLowerCase().includes(q) &&
-        !i.exchange.toLowerCase().includes(q)
-      ) {
-        return false;
-      }
+      if (tab === 'LISTING' && !isListingSoon(i)) return false;
+      if (category !== 'ALL' && i.category !== category) return false;
+      if (q && !i.name.toLowerCase().includes(q) && !i.company.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [normalized, tab, onlyWithGmp, maxInvestment, globalQuery]);
+    const statusRank: Record<string, number> = { Open: 0, Upcoming: 1, Closed: 2, Listed: 3, Unknown: 4 };
+    list.sort((a, b) => {
+      if (sort === 'profit') return (b.profitPerLot ?? -Infinity) - (a.profitPerLot ?? -Infinity);
+      if (tab === 'ALL') return (b.openDate || '').localeCompare(a.openDate || '');
+      const r = statusRank[a.derivedStatus] - statusRank[b.derivedStatus];
+      if (r !== 0) return r;
+      const key = (i: Row) => (i.derivedStatus === 'Upcoming' ? i.openDate : i.derivedStatus === 'Open' ? i.closeDate : i.listingDate) || '9999';
+      return key(a).localeCompare(key(b));
+    });
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, tab, category, sort, globalQuery]);
+
+  const best = useMemo(
+    () =>
+      rows
+        .filter((i) => i.derivedStatus === 'Open' && i.profitPerLot != null)
+        .sort((a, b) => (b.profitPerLot ?? 0) - (a.profitPerLot ?? 0))[0],
+    [rows]
+  );
 
   const handleDelete = async () => {
     if (!confirmDelete) return;
@@ -103,301 +142,289 @@ export function LiveIPOsPage() {
     pushToast(`Deleted IPO "${confirmDelete.name}".`, 'success');
   };
 
+  const setTabAndReset = (t: IPOTab) => {
+    setTab(t);
+    setLimit(PAGE_SIZE);
+  };
+
   return (
     <div>
-      <PageHeader
-        eyebrow="ISSUE MONITOR & GMP ADAPTER"
-        title="Live IPOs"
-        subtitle={
-          settings.workerUrl
-            ? 'Track Open, Upcoming, Closed, and Listed issues using your custom Cloudflare Worker proxy.'
-            : isSupabaseConfigured
-            ? 'Live sync uses your built-in Supabase Edge Function proxy (cached 3h in Postgres to protect IPO Guru’s 10 req/day free quota).'
-            : 'Track Open, Upcoming, Closed, and Recently Listed issues. Add verified manual entries or connect a live proxy in Settings.'
-        }
-        actions={
-          <>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={syncing || !settings.gmpEnabled}
-              onClick={syncFromProvider}
-            >
-              <RefreshCw size={14} className={syncing ? 'spin' : ''} />
-              {syncing ? 'Refreshing…' : `Refresh ${provider.name}`}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => openModal({ kind: 'ipo' })}
-            >
-              <Plus size={15} /> Add IPO Data
-            </button>
-          </>
-        }
-      />
-
-      <div className="alert alert-amber">
-        <ShieldCheck size={16} />
-        <div style={{ flex: 1 }}>
-          <strong>Unofficial GMP disclaimer:</strong> GMP is unofficial and
-          speculative and must never be treated as official exchange data or
-          guaranteed listing profit. Always verify price bands, lot sizes,
-          retail limits, and dates from NSE/BSE/RHP sources.{' '}
-          {settings.gmpEnabled && (
-            <>
-              Provider:{' '}
-              <a href={provider.attributionUrl} target="_blank" rel="noreferrer">
-                {provider.attributionLabel}{' '}
-                <ExternalLink size={11} style={{ display: 'inline' }} />
-              </a>
-              .
-            </>
-          )}
-          {!settings.gmpEnabled && (
-            <strong> GMP module is currently disabled in Settings.</strong>
-          )}
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Live IPOs &amp; GMP</h1>
+          <p className="page-subtitle">
+            {settings.lastSyncAt
+              ? `Updated ${formatTimestamp(settings.lastSyncAt)}`
+              : 'Tap Refresh to load live IPOs.'}{' '}
+            · GMP is unofficial — profit is only an estimate.{' '}
+            <a href={provider.attributionUrl} target="_blank" rel="noreferrer">
+              {provider.attributionLabel}
+            </a>
+          </p>
+        </div>
+        <div className="page-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={syncing || !settings.gmpEnabled}
+            onClick={syncFromProvider}
+          >
+            <RefreshCw size={14} className={syncing ? 'spin' : ''} />
+            {syncing ? 'Refreshing…' : 'Refresh'}
+          </button>
+          <button
+            type="button"
+            className="icon-btn bordered"
+            title="Add IPO manually"
+            aria-label="Add IPO manually"
+            onClick={() => openModal({ kind: 'ipo' })}
+          >
+            <Plus size={16} />
+          </button>
         </div>
       </div>
 
-      {(apiMessage || apiError) && (
-        <div className={`alert ${apiError ? 'alert-red' : 'alert-green'}`}>
-          {apiError ? <AlertTriangle size={16} /> : <Radio size={16} />}
-          <span>{apiError || apiMessage}</span>
+      {apiError && (
+        <div className="alert alert-red">
+          <AlertTriangle size={16} />
+          <span>{apiError}</span>
+        </div>
+      )}
+      {!settings.gmpEnabled && (
+        <div className="alert alert-amber">
+          <AlertTriangle size={16} />
+          <span>Live GMP is turned off in Settings.</span>
         </div>
       )}
 
-      {settings.lastSyncAt && (
-        <div className="muted-note" style={{ marginBottom: 10 }}>
-          Last provider sync: {formatTimestamp(settings.lastSyncAt)}
+      <div className="ipo-summary">
+        <button type="button" className="ipo-summary-item" onClick={() => setTabAndReset('Open')}>
+          <span>Open now</span>
+          <strong>{counts.open}</strong>
+        </button>
+        <button type="button" className="ipo-summary-item" onClick={() => setTabAndReset('Upcoming')}>
+          <span>Upcoming</span>
+          <strong>{counts.upcoming}</strong>
+        </button>
+        <button type="button" className="ipo-summary-item" onClick={() => setTabAndReset('LISTING')}>
+          <span>Listing soon</span>
+          <strong>{counts.listing}</strong>
+        </button>
+        <div className="ipo-summary-item highlight">
+          <span>Best open GMP / lot</span>
+          {best ? (
+            <strong className="text-green">
+              {formatINR(best.profitPerLot || 0)}{' '}
+              <small>{best.name}</small>
+            </strong>
+          ) : (
+            <strong>—</strong>
+          )}
         </div>
-      )}
+      </div>
 
       <div className="toolbar">
         <div className="tabs-bar">
           {(
             [
-              ['ALL', 'All'],
+              ['LIVE', 'Open + Upcoming'],
               ['Open', 'Open'],
               ['Upcoming', 'Upcoming'],
-              ['Closed', 'Closed'],
-              ['Listed', 'Recently Listed'],
-              ['Mainboard', 'Mainboard'],
-              ['SME', 'SME'],
+              ['LISTING', 'Listing soon'],
+              ['ALL', 'All'],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               type="button"
               className={`tab-btn ${tab === id ? 'active' : ''}`}
-              onClick={() => setTab(id)}
+              onClick={() => setTabAndReset(id)}
             >
               {label}
             </button>
           ))}
         </div>
-
         <div className="toolbar-group">
-          <input
+          <select
             className="inline-select"
-            type="number"
-            min="0"
-            placeholder="Max retail ₹"
-            value={maxInvestment}
-            onChange={(e) => setMaxInvestment(e.target.value)}
-            style={{ width: 120 }}
-          />
-          <label
-            className="flex-row"
-            style={{ fontSize: 12, color: 'var(--text-secondary)', cursor: 'pointer' }}
+            value={category}
+            aria-label="Category"
+            onChange={(e) => setCategory(e.target.value as CategoryFilter)}
           >
-            <input
-              type="checkbox"
-              checked={onlyWithGmp}
-              onChange={(e) => setOnlyWithGmp(e.target.checked)}
-            />
-            GMP available
-          </label>
+            <option value="ALL">Mainboard + SME</option>
+            <option value="Mainboard">Mainboard</option>
+            <option value="SME">SME</option>
+          </select>
+          <select
+            className="inline-select"
+            value={sort}
+            aria-label="Sort"
+            onChange={(e) => setSort(e.target.value as SortKey)}
+          >
+            <option value="date">Sort: by date</option>
+            <option value="profit">Sort: highest GMP profit</option>
+          </select>
         </div>
       </div>
 
-      <section className="card card-flush">
-        {filtered.length === 0 ? (
+      {filtered.length === 0 ? (
+        <section className="card">
           <EmptyState
             icon={<Radio size={20} />}
-            title="Data unavailable — update manually"
-            description="No IPO records match this view. Add verified issue details manually or configure your Cloudflare Worker URL in Settings."
-            action={
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => openModal({ kind: 'ipo' })}
-              >
-                <Plus size={14} /> Add IPO Data
-              </button>
+            title={ipos.length === 0 ? 'No IPO data yet' : 'Nothing here right now'}
+            description={
+              ipos.length === 0
+                ? 'Tap Refresh to load live IPOs and GMP.'
+                : 'No IPOs match this filter.'
             }
           />
-        ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>IPO / Company</th>
-                  <th>Status / Category</th>
-                  <th className="text-right">Price Band / Lot</th>
-                  <th className="text-right">Min Retail</th>
-                  <th>Open · Close</th>
-                  <th>Allotment · Listing</th>
-                  <th className="text-right">Sub.</th>
-                  {settings.gmpEnabled && <th className="text-right">GMP (Unofficial)</th>}
-                  <th>Source</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((i) => {
-                  const gmpDelta =
-                    i.gmpPrice != null && i.gmpPrevPrice != null
-                      ? i.gmpPrice - i.gmpPrevPrice
-                      : null;
-                  return (
-                    <tr key={i.id}>
-                      <td>
-                        <span className="cell-primary">{i.name}</span>
-                        <span className="cell-sub">
-                          {i.company} · {i.exchange}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="stack-sm" style={{ gap: 4, alignItems: 'flex-start' }}>
-                          <Badge tone={statusBadgeTone(i.derivedStatus)}>
-                            {i.derivedStatus}
-                          </Badge>
-                          <Badge>{i.category}</Badge>
-                        </div>
-                      </td>
-                      <td className="text-right tabular">
-                        <div>
-                          {i.priceMin ? `₹${i.priceMin}–₹${i.priceMax}` : `₹${i.priceMax}`}
-                        </div>
-                        <span className="cell-sub">
-                          Lot: {i.lotSize} shares
-                          {i.retailMaxLots ? ` · Max ${i.retailMaxLots} lots` : ''}
-                        </span>
-                      </td>
-                      <td className="text-right tabular">
-                        <strong style={{ color: 'var(--text-primary)' }}>
-                          {i.minRetail > 0 ? formatINR(i.minRetail) : '—'}
-                        </strong>
-                        {i.retailMaxAmount ? (
-                          <span className="cell-sub">
-                            Max {formatINR(i.retailMaxAmount)}
-                          </span>
-                        ) : null}
-                      </td>
-                      <td>
-                        <div>{formatDate(i.openDate, settings.dateFormat)}</div>
-                        <span className="cell-sub">
-                          → {formatDate(i.closeDate, settings.dateFormat)}
-                        </span>
-                      </td>
-                      <td>
-                        <div>{formatDate(i.allotmentDate, settings.dateFormat)}</div>
-                        <span className="cell-sub">
-                          List: {formatDate(i.listingDate, settings.dateFormat)}
-                        </span>
-                      </td>
-                      <td className="text-right tabular">
-                        {i.subscriptionTotal != null
-                          ? `${i.subscriptionTotal.toFixed(1)}x`
-                          : '—'}
-                        {i.subscriptionRetail != null && (
-                          <span className="cell-sub">
-                            RII: {i.subscriptionRetail.toFixed(1)}x
-                          </span>
-                        )}
-                      </td>
-                      {settings.gmpEnabled && (
-                        <td className="text-right tabular">
-                          {i.gmpPrice == null ? (
-                            <span className="cell-sub">Unavailable</span>
-                          ) : (
-                            <>
-                              <strong style={{ color: 'var(--text-primary)' }}>
-                                ₹{i.gmpPrice}
-                              </strong>
-                              {gmpDelta != null && gmpDelta !== 0 && (
-                                <span
-                                  className="cell-sub"
-                                  style={{
-                                    color:
-                                      gmpDelta > 0
-                                        ? 'var(--accent-green)'
-                                        : 'var(--accent-red)',
-                                  }}
-                                >
-                                  {gmpDelta > 0 ? '+' : ''}₹{gmpDelta}
-                                </span>
-                              )}
-                              <span className="cell-sub">
-                                <Badge tone={statusBadgeTone(i.gmpFreshness || 'Unavailable')}>
-                                  {i.gmpFreshness || 'Unavailable'}
-                                </Badge>
-                              </span>
-                            </>
-                          )}
-                        </td>
-                      )}
-                      <td style={{ maxWidth: 160 }}>
-                        <span className="cell-sub">{i.source}</span>
-                      </td>
-                      <td className="text-right">
-                        <div className="flex-row" style={{ justifyContent: 'flex-end', gap: 4 }}>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() =>
-                              openModal({ kind: 'application', presetIpoId: i.id })
-                            }
-                          >
-                            Record
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            title="Edit IPO"
-                            onClick={() => openModal({ kind: 'ipo', editing: i })}
-                          >
-                            <Edit3 size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn danger"
-                            title="Delete IPO"
-                            onClick={() => setConfirmDelete(i)}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        </section>
+      ) : (
+        <>
+          <div className="ipo-grid">
+            {filtered.slice(0, limit).map((i) => (
+              <IPOCard
+                key={i.id}
+                ipo={i}
+                today={today}
+                showGmp={settings.gmpEnabled}
+                onRecord={() => openModal({ kind: 'application', presetIpoId: i.id })}
+                onEdit={() => openModal({ kind: 'ipo', editing: i })}
+                onDelete={() => setConfirmDelete(i)}
+              />
+            ))}
           </div>
-        )}
-      </section>
+          {filtered.length > limit && (
+            <div style={{ textAlign: 'center', marginTop: 16 }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setLimit((l) => l + PAGE_SIZE)}>
+                Show more ({filtered.length - limit} left)
+              </button>
+            </div>
+          )}
+        </>
+      )}
 
       {confirmDelete && (
         <ConfirmDialog
           title="Delete IPO record?"
-          message={`Remove "${confirmDelete.name}" from your IPO monitor? Application records referencing it remain in your history.`}
+          message={`Remove "${confirmDelete.name}"? Your applications for it stay in your history.`}
           confirmLabel="Delete IPO"
           onConfirm={handleDelete}
           onCancel={() => setConfirmDelete(null)}
         />
       )}
     </div>
+  );
+}
+
+function IPOCard({
+  ipo: i,
+  today,
+  showGmp,
+  onRecord,
+  onEdit,
+  onDelete,
+}: {
+  ipo: Row;
+  today: string;
+  showGmp: boolean;
+  onRecord: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const est = showGmp ? gmpEstimate(i) : null;
+  const canApply = i.derivedStatus === 'Open' || i.derivedStatus === 'Upcoming';
+  const profitTone = !est ? 'muted' : est.profit > 0 ? 'up' : est.profit < 0 ? 'down' : 'muted';
+
+  return (
+    <article className="ipo-card">
+      <header className="ipo-card-head">
+        <div style={{ minWidth: 0 }}>
+          <h3 className="ipo-card-name" title={i.name}>{i.name}</h3>
+          <div className="ipo-card-badges">
+            <Badge tone={statusBadgeTone(i.derivedStatus)}>{i.derivedStatus}</Badge>
+            <Badge tone={i.category === 'SME' ? 'violet' : 'default'}>{i.category}</Badge>
+            {i.appliedCount > 0 && <Badge tone="green">Applied ×{i.appliedCount}</Badge>}
+          </div>
+        </div>
+        <span className="ipo-card-timing">{timingLabel(i, today)}</span>
+      </header>
+
+      <div className={`ipo-profit ${profitTone}`}>
+        <span className="ipo-profit-label">Est. profit / lot</span>
+        <strong className="ipo-profit-value">
+          {est ? (
+            <>
+              {est.profit > 0 ? <TrendingUp size={18} /> : est.profit < 0 ? <TrendingDown size={18} /> : null}
+              {est.profit < 0 ? '−' : ''}
+              {formatINR(Math.abs(est.profit))}
+            </>
+          ) : (
+            'GMP n/a'
+          )}
+        </strong>
+        {est && (
+          <span className="ipo-profit-sub">
+            GMP ₹{est.perShare} ({est.percent}%) × {est.shares} shares · Est. listing ₹{est.estListingPrice}
+          </span>
+        )}
+      </div>
+
+      <dl className="ipo-facts">
+        <div>
+          <dt>Price</dt>
+          <dd>{i.priceMin && i.priceMin !== i.priceMax ? `₹${i.priceMin}–${i.priceMax}` : `₹${i.priceMax || '—'}`}</dd>
+        </div>
+        <div>
+          <dt>Lot</dt>
+          <dd>{i.lotSize || '—'} sh</dd>
+        </div>
+        <div>
+          <dt>Min amount</dt>
+          <dd>{i.minRetail > 0 ? formatINR(i.minRetail) : '—'}</dd>
+        </div>
+        <div>
+          <dt>Open – Close</dt>
+          <dd>
+            {formatShortDate(i.openDate)} – {formatShortDate(i.closeDate)}
+          </dd>
+        </div>
+        <div>
+          <dt>Allotment</dt>
+          <dd>{formatShortDate(i.allotmentDate)}</dd>
+        </div>
+        <div>
+          <dt>Listing</dt>
+          <dd>{formatShortDate(i.listingDate)}</dd>
+        </div>
+        <div>
+          <dt>Subscribed</dt>
+          <dd>{i.subscriptionTotal != null ? `${i.subscriptionTotal.toFixed(1)}x` : '—'}</dd>
+        </div>
+      </dl>
+
+      <footer className="ipo-card-foot">
+        {canApply ? (
+          <button type="button" className="btn btn-primary btn-sm" onClick={onRecord}>
+            <Plus size={13} /> Record application
+          </button>
+        ) : (
+          <span />
+        )}
+        <div className="flex-row" style={{ gap: 2 }}>
+          {i.providerWebUrl && (
+            <a className="icon-btn" href={i.providerWebUrl} target="_blank" rel="noreferrer" title="Details on IPO Guru">
+              <ExternalLink size={14} />
+            </a>
+          )}
+          <button type="button" className="icon-btn" title="Edit IPO" onClick={onEdit}>
+            <Edit3 size={14} />
+          </button>
+          <button type="button" className="icon-btn danger" title="Delete IPO" onClick={onDelete}>
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </footer>
+    </article>
   );
 }

@@ -21,6 +21,7 @@ import {
   transitionApplicationStatus,
   updateTotalCapital,
 } from '../../services/appService';
+import { getPan, normalizePan, PAN_PATTERN, setPan } from '../../services/localPrivate';
 import { useAppStore } from '../../store/useAppStore';
 import {
   deriveIPOStatus,
@@ -69,7 +70,9 @@ function ProfileModal({
   const [nickname, setNickname] = useState(editing?.nickname || '');
   const [holder, setHolder] = useState(editing?.holder || '');
   const [broker, setBroker] = useState(editing?.broker || settings.defaultBroker || 'Groww');
-  const [maskedPan, setMaskedPan] = useState(editing?.maskedPan || '');
+  const [panInput, setPanInput] = useState(
+    (editing && getPan(editing.id)) || editing?.maskedPan || ''
+  );
   const [maskedDematId, setMaskedDematId] = useState(editing?.maskedDematId || '');
   const [bankRef, setBankRef] = useState(editing?.bankRef || '');
   const [status, setStatus] = useState<'Active' | 'Inactive'>(editing?.status || 'Active');
@@ -82,17 +85,24 @@ function ProfileModal({
       setError('Nickname, account holder name, and broker are required.');
       return;
     }
-    await saveDematProfile({
+    const cleanedPan = normalizePan(panInput);
+    const isMasked = /[•*]/.test(cleanedPan);
+    if (cleanedPan && !isMasked && !PAN_PATTERN.test(cleanedPan)) {
+      setError('PAN should look like ABCDE1234F (5 letters, 4 digits, 1 letter).');
+      return;
+    }
+    const saved = await saveDematProfile({
       id: editing?.id,
       nickname,
       holder,
       broker,
-      maskedPan: maskIdentifier(maskedPan),
+      maskedPan: maskIdentifier(cleanedPan),
       maskedDematId: maskIdentifier(maskedDematId),
       bankRef,
       status,
       notes,
     });
+    if (!isMasked) setPan(saved.id, cleanedPan);
     await refresh();
     pushToast(
       editing ? `Updated "${nickname}"` : `Added Demat account "${nickname}"`,
@@ -171,13 +181,19 @@ function ProfileModal({
         </div>
         <div className="form-row">
           <div className="field">
-            <label className="field-label">Masked PAN reference (optional)</label>
+            <label className="field-label">PAN (optional)</label>
             <input
               className="input"
-              value={maskedPan}
-              onChange={(e) => setMaskedPan(e.target.value)}
-              placeholder="ABC••••1A"
+              value={panInput}
+              onChange={(e) => setPanInput(e.target.value.toUpperCase())}
+              placeholder="ABCDE1234F"
+              maxLength={12}
+              autoComplete="off"
+              spellCheck={false}
             />
+            <span className="cell-sub">
+              Full PAN stays on this device only (for one-tap copy when checking allotment). Cloud sync gets only the masked PAN.
+            </span>
           </div>
           <div className="field">
             <label className="field-label">Masked Demat ID (optional)</label>

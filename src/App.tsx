@@ -1,11 +1,8 @@
 import { useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ModalHost } from './components/modals/ModalHost';
-import { AnalyticsPage } from './features/analytics/AnalyticsPage';
 import { ApplicationsPage } from './features/applications/ApplicationsPage';
-import { CalendarPage } from './features/calendar/CalendarPage';
 import { CapitalRotationPage } from './features/capital-rotation/CapitalRotationPage';
-import { DashboardPage } from './features/dashboard/DashboardPage';
 import { DematAccountsPage } from './features/demat/DematAccountsPage';
 import { LiveIPOsPage } from './features/ipo-tracker/LiveIPOsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -64,13 +61,11 @@ export default function App() {
     <HashRouter>
       <Routes>
         <Route element={<AppLayout />}>
-          <Route index element={<DashboardPage />} />
+          <Route index element={<LiveIPOsPage />} />
           <Route path="rotation" element={<CapitalRotationPage />} />
           <Route path="applications" element={<ApplicationsPage />} />
           <Route path="accounts" element={<DematAccountsPage />} />
-          <Route path="ipos" element={<LiveIPOsPage />} />
-          <Route path="calendar" element={<CalendarPage />} />
-          <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="ipos" element={<Navigate to="/" replace />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

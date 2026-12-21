@@ -13,6 +13,7 @@ import {
   ArrowLeftRight,
   Plus,
   ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   Badge,
@@ -87,15 +88,24 @@ export function CapitalRotationPage() {
       <PageHeader
         eyebrow="CAPITAL ROTATION PLANNER"
         title="What can I apply for next?"
-        subtitle="Intelligent planning based strictly on confirmed tracked funds, expected bank unblock dates, and unused eligible Demat accounts. Suggestions never submit applications."
+        subtitle="Kitna paisa free hai, kitna block hai, refund kab aayega — aur agle IPO ke liye kaunsa PAN free hai."
         actions={
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => openModal({ kind: 'application' })}
-          >
-            <Plus size={15} /> Record Application
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => openModal({ kind: 'capital' })}
+            >
+              <SlidersHorizontal size={15} /> Adjust Capital
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => openModal({ kind: 'application' })}
+            >
+              <Plus size={15} /> Record Application
+            </button>
+          </>
         }
       />
 

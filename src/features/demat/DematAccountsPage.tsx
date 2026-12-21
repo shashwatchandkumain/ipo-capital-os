@@ -16,6 +16,7 @@ import {
 } from '../../components/ui';
 import { buildAccountSummaries } from '../../finance';
 import { deleteDematProfile, saveDematProfile } from '../../services/appService';
+import { getPan, maskPan, setPan } from '../../services/localPrivate';
 import { useAppStore } from '../../store/useAppStore';
 import type { DematProfile } from '../../types/domain';
 import { formatDate, formatINR } from '../../utils/format';
@@ -77,6 +78,7 @@ export function DematAccountsPage() {
   const handleDelete = async () => {
     if (!confirmDelete) return;
     await deleteDematProfile(confirmDelete.id);
+    setPan(confirmDelete.id, '');
     if (selectedAccountId === confirmDelete.id) setSelectedAccountId('ALL');
     setConfirmDelete(null);
     await refresh();
@@ -86,28 +88,19 @@ export function DematAccountsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="ACCOUNT DIRECTORY"
-        title="Demat Accounts"
-        subtitle="Manage eligible individual account profiles with masked identifiers only. No passwords, UPI PINs, or OTPs are ever stored."
+        eyebrow="FAMILY PANS"
+        title="PANs / Demat"
+        subtitle="One card per PAN holder. Full PAN stays on this device only; passwords, UPI PINs and OTPs are never stored."
         actions={
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => openModal({ kind: 'profile' })}
           >
-            <Plus size={15} /> Add Account
+            <Plus size={15} /> Add PAN
           </button>
         }
       />
-
-      <div className="alert alert-green">
-        <ShieldCheck size={16} />
-        <span>
-          <strong>Privacy notice:</strong> Store only masked PAN/Demat
-          references. Each account should belong to an eligible individual
-          holder for legitimate independent applications.
-        </span>
-      </div>
 
       <div className="toolbar">
         <div className="tabs-bar">
@@ -228,7 +221,11 @@ export function DematAccountsPage() {
                 </div>
 
                 <div className="cell-sub" style={{ fontSize: 11 }}>
-                  {p.maskedPan ? `PAN: ${p.maskedPan}` : 'No masked PAN'}
+                  {getPan(p.id)
+                    ? `PAN: ${maskPan(getPan(p.id))} · saved on this device`
+                    : p.maskedPan
+                    ? `PAN: ${p.maskedPan}`
+                    : 'No PAN added'}
                   {p.maskedDematId ? ` · Demat: ${p.maskedDematId}` : ''}
                   {p.bankRef ? ` · ${p.bankRef}` : ''}
                 </div>
