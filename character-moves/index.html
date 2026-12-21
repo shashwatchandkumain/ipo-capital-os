@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pip move library</title>
+<meta name="claude:search" content="A library of 29 looping moves for Pip, an original cartoon character in an orange hoodie and teal bucket hat, drawn and animated in code. Pick a move to play it big on the stage, change speed and backdrop, and browse every move in a grid. Like a sprite sheet or animation library for short-form videos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#8fd3ff,#0f2a3d);--ink:light-dark(#14213d,#eaf6ff);--soft:light-dark(#2c4a6b,#a9c8de);--card:light-dark(#ffffff,#16384f);--line:light-dark(#14213d,#0a1a26);--acc:#ff7a1a;--hat:#18b2a4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,52px);font-weight:700}
+h2{font-size:clamp(26px,4vw,36px);font-weight:700}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+header{padding:28px 0 8px}
+header p{margin:10px 0 0;max-width:62ch;color:var(--soft);font-size:17px}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:stretch;padding:20px 0 36px}
+.stage{position:relative;border:4px solid var(--line);border-radius:28px;overflow:hidden;background:#cfeeff;min-height:420px;aspect-ratio:4/4.2}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.stage[data-bg=sky]{background:linear-gradient(#bfe9ff 0 78%,#7ccf6b 78% 100%)}
+.stage[data-bg=green]{background:#00ff00}
+.stage[data-bg=none]{background:repeating-conic-gradient(#e4e8ee 0 25%,#ffffff 0 50%) 0 0/28px 28px}
+.tag{position:absolute;left:18px;top:16px;font:700 30px/1 Fredoka,sans-serif;color:#14213d;background:#ffd23f;border:3px solid #14213d;border-radius:14px;padding:8px 14px}
+.side{display:flex;flex-direction:column;gap:18px}
+.panel{background:var(--card);border:4px solid var(--line);border-radius:24px;padding:20px}
+.panel h3{font-size:22px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:800 15px Nunito,sans-serif;color:#14213d;background:#fff;border:3px solid #14213d;border-radius:14px;min-height:44px;padding:0 16px;cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);color:#fff}
+button:focus-visible{outline:4px solid var(--hat);outline-offset:2px}
+.nav{display:flex;gap:8px;margin-top:12px}
+.nav button{flex:1}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}
+.facts div{background:var(--bg);border-radius:16px;padding:12px}
+.facts dt{font-size:13px;color:var(--soft)}
+.facts dd{margin:0;font:700 clamp(18px,4.6vw,28px)/1.1 Fredoka,sans-serif}
+.lib{padding:8px 0 40px}
+.lib header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;padding:0 0 18px}
+.lib header p{margin:0}
+#search{font:16px Nunito,sans-serif;border:3px solid var(--line);border-radius:14px;min-height:44px;padding:0 14px;width:min(320px,100%);background:var(--card);color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px;list-style:none;margin:0;padding:0}
+.grid button{display:grid;gap:4px;justify-items:center;width:100%;padding:8px 6px 10px;border-radius:20px;background:var(--card);color:var(--ink);border-color:var(--line)}
+.grid button[aria-pressed=true]{background:#ffd23f;color:#14213d}
+.grid canvas{width:100%;aspect-ratio:1/1.15;display:block}
+.use{background:var(--acc);color:#fff;padding:40px 0 48px;border-top:4px solid var(--line)}
+.use h2{margin-bottom:18px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.steps li{background:#fff;color:#14213d;border:4px solid #14213d;border-radius:22px;padding:18px}
+.steps b{display:block;font:700 21px/1.15 Fredoka,sans-serif;margin-bottom:6px}
+code{font:14px ui-monospace,Menlo,monospace;background:#fff2e5;color:#9a3d00;padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+.note{margin:18px 0 0;max-width:70ch}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}.stage{min-height:360px}}
+@media(prefers-reduced-motion:reduce){.grid canvas{opacity:.95}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Pip: 29 moves, ready for your Shorts</h1>
+    <p>An original character drawn entirely in code, so he's yours to use. Pick a move to play it big, then grab the matching clip for your video editor.</p>
+  </header>
+
+  <section class="hero">
+    <div class="stage" id="stage" data-bg="sky">
+      <canvas id="big" aria-label="Pip doing the selected move"></canvas>
+      <span class="tag" id="name">Wave</span>
+    </div>
+    <div class="side">
+      <div class="panel">
+        <h3>Playback</h3>
+        <div class="row" id="speed">
+          <button data-v="0.5">0.5×</button><button data-v="1" aria-pressed="true">1×</button><button data-v="1.5">1.5×</button><button data-v="0" id="pause">Pause</button>
+        </div>
+        <div class="nav"><button id="prev">← Previous</button><button id="next">Next →</button></div>
+      </div>
+      <div class="panel">
+        <h3>Backdrop</h3>
+        <div class="row" id="bg">
+          <button data-v="sky" aria-pressed="true">Sky and grass</button><button data-v="green">Green screen</button><button data-v="none">Transparent</button>
+        </div>
+      </div>
+      <div class="panel">
+        <dl class="facts">
+          <div><dt>Moves</dt><dd>29</dd></div>
+          <div><dt>Loop length</dt><dd id="len">1.6 s</dd></div>
+          <div><dt>Clip size</dt><dd>720×960</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="lib">
+    <header>
+      <div><h2>Every move</h2><p>Click any move to put it on the stage. Arrow keys step through them.</p></div>
+      <input id="search" type="search" placeholder="Search moves, e.g. wave" aria-label="Search moves">
+    </header>
+    <ul class="grid" id="grid"></ul>
+  </section>
+</div>
+
+<section class="use">
+  <div class="wrap">
+    <h2>Put Pip in a video</h2>
+    <ol class="steps">
+      <li><b>1. Get the clips</b>Every move is rendered in the repository folder <code>character-moves/clips/</code>, each one about 3 seconds of seamless loops.</li>
+      <li><b>2. Pick a format</b><code>move_green.mp4</code> works in any editor: add it over your footage and use chroma key. <code>move.webm</code> already has a transparent background. <code>move.gif</code> is a small preview.</li>
+      <li><b>3. Chain moves</b>Quick moves like Wave, Jump, Gasp and Salute start and end standing, so they cut together cleanly. Held moves like Talk, Walk and Sit loop in place for as long as you need.</li>
+    </ol>
+    <p class="note">Need a new move, a second character or a whole scene with a voiceover? Ask Claude: Pip is defined in <code>pip.js</code>, so new poses are a few lines each.</p>
+  </div>
+</section>
+
+<script src="pip.js"></script>
+<script>
+{
+  const moves = Pip.moves;
+  let cur = 'Wave', speed = 1, clock = 0, last = performance.now();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const big = document.getElementById('big'), grid = document.getElementById('grid');
+
+  grid.innerHTML = moves.map(m => `<li data-m="${m}"><button aria-pressed="${m === cur}"><canvas width="240" height="276"></canvas><span>${m}</span></button></li>`).join('');
+  const tiles = [...grid.querySelectorAll('li')].map(li => ({ li, m: li.dataset.m, c: li.querySelector('canvas'), b: li.querySelector('button') }));
+
+  function paint(cv, m, t, scale, ground) {
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.save(); ctx.translate(cv.width / 2, ground); ctx.scale(scale, scale);
+    Pip.draw(ctx, Pip.pose(m, t)); ctx.restore();
+  }
+  function fit() {
+    const r = big.getBoundingClientRect(), d = devicePixelRatio || 1;
+    big.width = Math.round(r.width * d); big.height = Math.round(r.height * d);
+  }
+  new ResizeObserver(fit).observe(big);
+
+  function select(m) {
+    cur = m;
+    document.getElementById('name').textContent = m;
+    document.getElementById('len').textContent = Pip.dur(m).toFixed(1) + ' s';
+    tiles.forEach(x => x.b.setAttribute('aria-pressed', x.m === m));
+  }
+  tiles.forEach(x => x.b.addEventListener('click', () => { select(x.m); document.getElementById('stage').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }));
+
+  const step = d => { const vis = tiles.filter(x => !x.li.hidden).map(x => x.m); const i = vis.indexOf(cur); select(vis[(i + d + vis.length) % vis.length] || cur); };
+  document.getElementById('prev').addEventListener('click', () => step(-1));
+  document.getElementById('next').addEventListener('click', () => step(1));
+  addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') step(1);
+    if (e.key === 'ArrowLeft') step(-1);
+  });
+
+  const group = (id, fn) => {
+    const el = document.getElementById(id);
+    el.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+      fn(b.dataset.v);
+    });
+  };
+  group('speed', v => speed = Number(v));
+  group('bg', v => document.getElementById('stage').dataset.bg = v);
+
+  document.getElementById('search').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    tiles.forEach(x => x.li.hidden = q && !x.m.toLowerCase().includes(q));
+  });
+
+  function frame(now) {
+    clock += (now - last) / 1000 * speed; last = now;
+    const h = big.height, s = h / 520;
+    paint(big, cur, (clock / Pip.dur(cur)) % 1, s, h * .93);
+    tiles.forEach(x => {
+      if (x.li.hidden) return;
+      paint(x.c, x.m, reduce ? .5 : (clock / Pip.dur(x.m)) % 1, .56, 270);
+    });
+    requestAnimationFrame(frame);
+  }
+  select(cur);
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
