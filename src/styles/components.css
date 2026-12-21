@@ -1194,3 +1194,67 @@ button.ipo-summary-item:hover { border-color: var(--border-strong); }
   .tabs-bar { max-width: 100%; }
   .tab-btn { white-space: nowrap; }
 }
+
+/* ---------- Status colours + GMP filter ---------- */
+.text-red { color: var(--accent-red); }
+.ipo-summary-item small.text-red { color: var(--accent-red); margin-left: 6px; }
+
+.phase-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  background: var(--bg-muted);
+}
+.phase-pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.phase-pill.red { color: var(--accent-red); background: var(--accent-red-soft); border-color: var(--accent-red-border); }
+.phase-pill.blue { color: var(--accent-blue); background: var(--accent-blue-soft); border-color: var(--accent-blue-border); }
+.phase-pill.violet { color: var(--accent-violet); background: var(--accent-violet-soft); border-color: var(--accent-violet-border); }
+.phase-pill.amber { color: var(--accent-amber); background: var(--accent-amber-soft); border-color: var(--accent-amber-border); }
+.phase-pill.green { color: var(--accent-green); background: var(--accent-green-soft); border-color: var(--accent-green-border); }
+.phase-pill.red::before { animation: pulse-dot 1.4s ease-in-out infinite; }
+@keyframes pulse-dot { 50% { opacity: 0.25; } }
+
+/* Whole card tinted by status: coloured left edge + soft wash from the top-left */
+.ipo-card { border-left-width: 3px; }
+.ipo-card.phase-red { border-left-color: var(--accent-red); background: linear-gradient(135deg, var(--accent-red-soft), transparent 45%), var(--bg-surface); }
+.ipo-card.phase-blue { border-left-color: var(--accent-blue); background: linear-gradient(135deg, var(--accent-blue-soft), transparent 45%), var(--bg-surface); }
+.ipo-card.phase-violet { border-left-color: var(--accent-violet); background: linear-gradient(135deg, var(--accent-violet-soft), transparent 45%), var(--bg-surface); }
+.ipo-card.phase-amber { border-left-color: var(--accent-amber); background: linear-gradient(135deg, var(--accent-amber-soft), transparent 45%), var(--bg-surface); }
+.ipo-card.phase-green { border-left-color: var(--accent-green); background: linear-gradient(135deg, var(--accent-green-soft), transparent 45%), var(--bg-surface); }
+.ipo-card .ipo-card-timing.text-red { color: var(--accent-red); }
+
+.gmp-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -4px 0 14px;
+}
+.gmp-filter-label { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-right: 2px; }
+.gmp-chip {
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.gmp-chip:hover { border-color: var(--border-strong); color: var(--text-primary); }
+.gmp-chip.active { color: var(--text-inverse); background: var(--accent-green); border-color: var(--accent-green); }
+.gmp-chip.hot:not(.active) { color: var(--accent-green); border-color: var(--accent-green-border); }
+.gmp-filter .cell-sub { margin-left: auto; }

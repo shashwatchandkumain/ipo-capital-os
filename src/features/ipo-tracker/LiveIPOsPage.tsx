@@ -10,7 +10,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { Badge, ConfirmDialog, EmptyState, statusBadgeTone } from '../../components/ui';
+import { Badge, ConfirmDialog, EmptyState } from '../../components/ui';
 import { calculatedAmount } from '../../finance';
 import { deleteIPOIssue } from '../../services/appService';
 import { getActiveProvider } from '../../services/gmpProvider';
@@ -54,6 +54,28 @@ function timingLabel(i: Row, today: string): string {
   return i.listingDate ? `Listed ${formatShortDate(i.listingDate)}` : '';
 }
 
+type PhaseTone = 'red' | 'blue' | 'violet' | 'amber' | 'green' | 'default';
+
+/** Human status for the card, coloured like a traffic light. */
+function phaseOf(i: Row, today: string): { label: string; tone: PhaseTone } {
+  if (i.derivedStatus === 'Upcoming') return { label: 'Upcoming', tone: 'violet' };
+  if (i.derivedStatus === 'Open') {
+    return i.closeDate === today
+      ? { label: 'Closes today', tone: 'red' }
+      : { label: 'Open', tone: 'blue' };
+  }
+  if (i.derivedStatus === 'Closed') {
+    if (i.allotmentDate && today < i.allotmentDate) return { label: 'Allotment awaited', tone: 'amber' };
+    if (i.allotmentDate === today) return { label: 'Allotment today', tone: 'amber' };
+    if (i.listingDate === today) return { label: 'Lists today', tone: 'green' };
+    if (i.listingDate && today < i.listingDate) return { label: 'Listing soon', tone: 'green' };
+  }
+  return { label: i.derivedStatus === 'Closed' ? 'Closed' : 'Listed', tone: 'default' };
+}
+
+const GMP_FILTERS = [0, 5, 10, 25] as const;
+type GmpFilter = (typeof GMP_FILTERS)[number];
+
 export function LiveIPOsPage() {
   const {
     ipos,
@@ -71,6 +93,7 @@ export function LiveIPOsPage() {
   const [tab, setTab] = useState<IPOTab>('LIVE');
   const [category, setCategory] = useState<CategoryFilter>('ALL');
   const [sort, setSort] = useState<SortKey>('date');
+  const [minGmpPct, setMinGmpPct] = useState<GmpFilter>(0);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [confirmDelete, setConfirmDelete] = useState<IPOIssue | null>(null);
 
@@ -96,6 +119,7 @@ export function LiveIPOsPage() {
     () => ({
       open: rows.filter((i) => i.derivedStatus === 'Open').length,
       upcoming: rows.filter((i) => i.derivedStatus === 'Upcoming').length,
+      closingToday: rows.filter((i) => i.derivedStatus === 'Open' && i.closeDate === today).length,
       listing: rows.filter(isListingSoon).length,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,6 +134,10 @@ export function LiveIPOsPage() {
       if (tab === 'Upcoming' && i.derivedStatus !== 'Upcoming') return false;
       if (tab === 'LISTING' && !isListingSoon(i)) return false;
       if (category !== 'ALL' && i.category !== category) return false;
+      if (minGmpPct > 0) {
+        const est = gmpEstimate(i);
+        if (!est || est.percent < minGmpPct) return false;
+      }
       if (q && !i.name.toLowerCase().includes(q) && !i.company.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -124,7 +152,7 @@ export function LiveIPOsPage() {
     });
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, tab, category, sort, globalQuery]);
+  }, [rows, tab, category, sort, minGmpPct, globalQuery]);
 
   const best = useMemo(
     () =>
@@ -200,7 +228,12 @@ export function LiveIPOsPage() {
       <div className="ipo-summary">
         <button type="button" className="ipo-summary-item" onClick={() => setTabAndReset('Open')}>
           <span>Open now</span>
-          <strong>{counts.open}</strong>
+          <strong>
+            {counts.open}
+            {counts.closingToday > 0 && (
+              <small className="text-red"> {counts.closingToday} close today</small>
+            )}
+          </strong>
         </button>
         <button type="button" className="ipo-summary-item" onClick={() => setTabAndReset('Upcoming')}>
           <span>Upcoming</span>
@@ -267,6 +300,25 @@ export function LiveIPOsPage() {
         </div>
       </div>
 
+      <div className="gmp-filter" role="group" aria-label="Minimum GMP">
+        <span className="gmp-filter-label">GMP</span>
+        {GMP_FILTERS.map((pct) => (
+          <button
+            key={pct}
+            type="button"
+            className={`gmp-chip ${minGmpPct === pct ? 'active' : ''} ${pct >= 25 ? 'hot' : ''}`}
+            aria-pressed={minGmpPct === pct}
+            onClick={() => {
+              setMinGmpPct(pct);
+              setLimit(PAGE_SIZE);
+            }}
+          >
+            {pct === 0 ? 'All' : `> ${pct}%`}
+          </button>
+        ))}
+        <span className="cell-sub">{filtered.length} IPO{filtered.length === 1 ? '' : 's'}</span>
+      </div>
+
       {filtered.length === 0 ? (
         <section className="card">
           <EmptyState
@@ -275,6 +327,8 @@ export function LiveIPOsPage() {
             description={
               ipos.length === 0
                 ? 'Tap Refresh to load live IPOs and GMP.'
+                : minGmpPct > 0
+                ? `No IPO in this view has GMP above ${minGmpPct}%.`
                 : 'No IPOs match this filter.'
             }
           />
@@ -333,21 +387,22 @@ function IPOCard({
   onDelete: () => void;
 }) {
   const est = showGmp ? gmpEstimate(i) : null;
+  const phase = phaseOf(i, today);
   const canApply = i.derivedStatus === 'Open' || i.derivedStatus === 'Upcoming';
   const profitTone = !est ? 'muted' : est.profit > 0 ? 'up' : est.profit < 0 ? 'down' : 'muted';
 
   return (
-    <article className="ipo-card">
+    <article className={`ipo-card phase-${phase.tone}`}>
       <header className="ipo-card-head">
         <div style={{ minWidth: 0 }}>
           <h3 className="ipo-card-name" title={i.name}>{i.name}</h3>
           <div className="ipo-card-badges">
-            <Badge tone={statusBadgeTone(i.derivedStatus)}>{i.derivedStatus}</Badge>
+            <span className={`phase-pill ${phase.tone}`}>{phase.label}</span>
             <Badge tone={i.category === 'SME' ? 'violet' : 'default'}>{i.category}</Badge>
             {i.appliedCount > 0 && <Badge tone="green">Applied ×{i.appliedCount}</Badge>}
           </div>
         </div>
-        <span className="ipo-card-timing">{timingLabel(i, today)}</span>
+        <span className={`ipo-card-timing ${phase.tone === 'red' ? 'text-red' : ''}`}>{timingLabel(i, today)}</span>
       </header>
 
       <div className={`ipo-profit ${profitTone}`}>
